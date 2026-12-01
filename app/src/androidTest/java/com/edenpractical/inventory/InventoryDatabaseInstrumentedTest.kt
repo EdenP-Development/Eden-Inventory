@@ -128,4 +128,25 @@ class InventoryDatabaseInstrumentedTest {
         }
     }
 
+    @Test fun exportedSnapshotContainsAllInventoriesAndShoppingLists() {
+        InventoryDatabase(context).use { db ->
+            val home = db.inventories().single()
+            val workshop = db.addInventory("Workshop")
+            db.addItem(home.id, "Milk", 2, 1)
+            db.addItem(workshop, "Screws", 30, 10)
+            val listId = db.addShoppingList("Hardware Run")
+            db.addShopping(listId, "Screws", 8, db.items(workshop).single().id)
+            val snapshot = org.json.JSONObject(InventoryExport.create(db.readableDatabase))
+            assertEquals(InventoryExport.FORMAT, snapshot.getString("format"))
+            assertEquals(InventoryExport.VERSION, snapshot.getInt("version"))
+            assertEquals(2, snapshot.getJSONArray("inventories").length())
+            assertEquals(2, snapshot.getJSONArray("items").length())
+            assertEquals(2, snapshot.getJSONArray("shopping_lists").length())
+            val entry = snapshot.getJSONArray("shopping").getJSONObject(0)
+            assertEquals("Screws", entry.getString("name"))
+            assertEquals(8, entry.getInt("amount"))
+            assertTrue(entry.has("item_id"))
+        }
+    }
+
 }
