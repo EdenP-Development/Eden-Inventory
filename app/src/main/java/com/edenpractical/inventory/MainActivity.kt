@@ -1,6 +1,9 @@
 package com.edenpractical.inventory
 
 import android.app.Activity
+import android.content.Intent
+import android.net.Uri
+import java.io.OutputStreamWriter
 import android.app.AlertDialog
 import android.os.Bundle
 import android.graphics.Typeface
@@ -19,6 +22,7 @@ class MainActivity : Activity() {
     private var activeInventoryId = 1L
     private var activeShoppingListId = 1L
     private var tab = 0
+    private val exportRequestCode = 601
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -41,6 +45,37 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
+    private fun beginExport() {
+        AlertDialog.Builder(this)
+            .setTitle("Export a copy of your data?")
+            .setMessage("The JSON file includes inventory and shopping entries in readable, unencrypted text. Choose a safe destination. Export is available; restoring this file is not supported yet.")
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Choose location") { _, _ ->
+                val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "application/json"
+                    putExtra(Intent.EXTRA_TITLE, "eden-inventory-backup.json")
+                }
+                startActivityForResult(intent, exportRequestCode)
+            }.show()
+    }
+
+    @Deprecated("Uses the standard Android document picker for the provisional export UI.")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != exportRequestCode || resultCode != RESULT_OK) return
+        val destination: Uri = data?.data ?: return
+        try {
+            val snapshot = InventoryExport.create(store.readableDatabase)
+            contentResolver.openOutputStream(destination, "w")?.use { output ->
+                OutputStreamWriter(output, Charsets.UTF_8).use { writer -> writer.write(snapshot) }
+            } ?: throw IllegalStateException("Document provider did not open output stream")
+            Toast.makeText(this, "Export saved. Keep the file somewhere safe.", Toast.LENGTH_LONG).show()
+        } catch (e: Exception) {
+            Toast.makeText(this, "Export failed. Do not rely on this file.", Toast.LENGTH_LONG).show()
+        }
+    }
+
     private fun pad() = (16 * resources.displayMetrics.density).toInt()
 
     private fun draw() {
@@ -57,6 +92,7 @@ class MainActivity : Activity() {
         }
         root.addView(heading)
         root.addView(TextView(this).apply { text = "Your supplies, your way. Offline."; textSize = 14f })
+        root.addView(action("Export local data") { beginExport() })
         val tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         listOf("Inventory", "Shopping").forEachIndexed { index, name ->
             tabs.addView(Button(this).apply {
