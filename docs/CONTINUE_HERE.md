@@ -8,10 +8,16 @@ Repository ownership verified at `EdenP-Development/Eden-Inventory` (public, mai
 Build practical, easy-to-understand software. Household and business uses share a configurable engine without forcing grocery-centric language. Multiple inventories; shopping lists usable independently; optional generic Plans for recipes, builds, kits; color + label readiness indicators; local-first and no mandatory account. Keep effort proportional and do not make maintaining inventory a second job.
 
 ## Canonical reading
+- [CONOPS: operating scenarios and boundaries](CONOPS.md)
+- [App Bible: product identity and design decisions](APP_BIBLE.md)
+- [Roadmap: milestones, verification and scope](ROADMAP.md)
 - [Project brief](PROJECT_BRIEF.md)
 - [Hub Inventory discovery brief](https://github.com/EdenP-Development/Eden-Development-Standards/blob/main/ideas/EDEN_INVENTORY_BRIEF.md)
 - [Hub project starter](https://github.com/EdenP-Development/Eden-Development-Standards/blob/main/templates/NEW_PROJECT_STARTER.md)
 - [Hub reusable toolkit](https://github.com/EdenP-Development/Eden-Development-Standards/blob/main/DEVELOPMENT_TOOLKIT.md)
+
+## Planning checkpoint
+2026-12-01: living CONOPS, App Bible and roadmap added in this repository. They document agreed direction, provisional choices and staged development; do not override verified source state or imply tests passed.
 
 ## Next execution
 First inspect GitHub Actions results and repair any build/test failure. Verify UI on emulator, including small-screen scrolling, rotation, item increments/decrements, and offline persistence. Then add named shopping lists, editing and item-to-list links, followed by plan UI. Establish migration tests and user-exportable backup before upgrades or personal-data reliance. SQLiteOpenHelper is a minimal starting implementation; reassess Room when schema/queries grow. Do not copy the web starter as production Android storage. Preserve owner choices and future upgrades.
