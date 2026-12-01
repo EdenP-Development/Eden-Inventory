@@ -6,7 +6,11 @@ Track supplies and quantities, make quick shopping lists, and eventually compare
 
 **Status:** INV-01 source foundation committed. Native Android UI and SQLite-backed inventory/shopping code are present; build, emulator/phone verification, backups and release readiness are **not yet confirmed**. Not a public release.
 
-- [Android foundation workflow](.github/workflows/android.yml)\n- [Project brief and proposed first usable slice](docs/PROJECT_BRIEF.md)
+- [Android foundation workflow](.github/workflows/android.yml)
+- [Concept of Operations (CONOPS)](docs/CONOPS.md)
+- [App Bible](docs/APP_BIBLE.md)
+- [Living development roadmap](docs/ROADMAP.md)
+- [Project brief and proposed first usable slice](docs/PROJECT_BRIEF.md)
 - [Current development handoff](docs/CONTINUE_HERE.md)
 - [Eden Development Standards hub](https://github.com/EdenP-Development/Eden-Development-Standards)
 - [Original Inventory brainstorming and research](https://github.com/EdenP-Development/Eden-Development-Standards/blob/main/ideas/EDEN_INVENTORY_BRIEF.md)
