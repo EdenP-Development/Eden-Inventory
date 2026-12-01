@@ -20,5 +20,7 @@ jobs:
           gradle-version: '8.9'
       - name: Verify shopping database migration
         run: python3 scripts/verify_shopping_migration.py
+      - name: Verify reusable shopping-list SQL
+        run: python3 scripts/verify_list_reuse.py
       - name: Build and unit test
         run: gradle --no-daemon :app:assembleDebug :app:testDebugUnitTest
