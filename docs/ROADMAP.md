@@ -9,7 +9,7 @@ Build the smallest working slice, verify it, protect its data, then expand only 
 | INV-00 | Direction, repo transfer and product brief | Repo under EdenP organization; brief and handoff linked | **Documented** |
 | INV-01 | Native foundation: offline inventory and simple shopping | Source, schema, UI and tests committed; Gradle build, unit tests, emulator behavior verified | **Source committed; verification pending** |
 | INV-02 | Correctness/usability baseline | Passing CI, app cold/warm start, offline restart persistence, long/narrow screen and touch review; item edits, meaningful errors and basic migration checks | **Planned** |
-| INV-03 | Lists and shopping link | Multiple named lists; free-text items, quantities, reusable essentials lists, inventory suggestions, explicit confirmed restock, undo and tests | **Planned** |
+| INV-03 | Lists and shopping link | Multiple named lists; free-text items, quantities, reusable essentials lists, inventory suggestions, explicit confirmed restock, undo and tests | **Partially implemented: named lists + v1 migration; verification pending** |
 | INV-04 | Plans / availability | Save/edit recipe, build or kit; exact requirements and compatible units; Ready/Almost/Needs supplies/Unknown; shortages and purchase list; tests | **Planned** |
 | INV-05 | Personal data reliability beta candidate | Export, independently tested restore, upgrade preservation, recovery UX, accessibility, real-device QA, privacy/release review | **Planned** |
 | INV-06 | Useful optional personal tools | Purchase intervals/notifications, price records/clearly labeled cost estimates, photos, reusable 7/14-day meal planning as earned by feedback | **Candidate** |
@@ -20,7 +20,7 @@ Build the smallest working slice, verify it, protect its data, then expand only 
 ## Immediate INV-01/02 backlog
 1. Inspect GitHub Actions for the current head; make compile/test green before functionality claims.
 2. Review Android build tooling and pinned versions; fix any incompatibilities without destructive data changes.
-3. Run/emulate initial app; test switching inventories, adding stock, low alerts, shopping, rotation, large font and offline restart.
+3. Run/emulate initial app; test switching inventories and named shopping lists, adding stock, low alerts, rotation, large font and offline restart.
 4. Add edit/remove workflows with confirmations and avoid silently clamping errors; clarify quantity units.
 5. Design first non-destructive schema migration, data export and restoration path before any beta users depend on records.
 6. Record screenshots, exact tests, known limitations and next checkpoint in CONTINUE_HERE.md.
