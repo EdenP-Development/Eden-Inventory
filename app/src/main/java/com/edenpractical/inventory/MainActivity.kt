@@ -110,26 +110,43 @@ class MainActivity : Activity() {
         val items = store.items(activeInventoryId)
         page.addView(label(if (items.isEmpty()) "No items yet. Add your first item." else "${items.size} tracked items"))
         items.forEach { item ->
-            val status = if (item.quantity <= item.minimum) " · LOW" else ""
+            val status = if (QuantityRules.isLow(item.quantity, item.minimum)) " · LOW" else ""
             page.addView(row(
                 label("${item.name} · ${item.quantity} on hand$status"),
-                action("−") { store.adjustItem(item.id, -1); draw() },
-                action("+") { store.adjustItem(item.id, 1); draw() }
+                action("−") { adjust(item.id, -1) },
+                action("+") { adjust(item.id, 1) },
+                action("Edit") { promptItem(item) }
             ))
         }
     }
 
-    private fun promptItem() {
+    private fun adjust(id: Long, delta: Int) {
+        if (store.adjustItem(id, delta)) draw()
+        else Toast.makeText(this, "Quantity cannot go below zero or exceed the allowed range.", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun promptItem(existing: StockItem? = null) {
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(pad(), 0, pad(), 0)
         }
-        val name = EditText(this).apply { hint = "Item name"; inputType = 1; isSingleLine = true }
-        val quantity = EditText(this).apply { hint = "Quantity (default 0)"; inputType = 2 }
-        val minimum = EditText(this).apply { hint = "Low stock at (default 0)"; inputType = 2 }
+        val name = EditText(this).apply {
+            hint = "Item name"; inputType = 1; isSingleLine = true
+            setText(existing?.name ?: "")
+        }
+        val quantity = EditText(this).apply {
+            hint = "Quantity (default 0)"; inputType = 2
+            if (existing != null) setText(existing.quantity.toString())
+        }
+        val minimum = EditText(this).apply {
+            hint = "Low stock at (default 0)"; inputType = 2
+            if (existing != null) setText(existing.minimum.toString())
+        }
         layout.addView(name); layout.addView(quantity); layout.addView(minimum)
-        val dialog = AlertDialog.Builder(this).setTitle("Add item").setView(layout)
-            .setNegativeButton("Cancel", null).setPositiveButton("Save", null).create()
+        val builder = AlertDialog.Builder(this).setTitle(if (existing == null) "Add item" else "Edit item")
+            .setView(layout).setNegativeButton("Cancel", null).setPositiveButton("Save", null)
+        if (existing != null) builder.setNeutralButton("Delete", null)
+        val dialog = builder.create()
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val q = quantity.text.toString().toIntOrNull() ?: if (quantity.text.isBlank()) 0 else -1
@@ -137,10 +154,25 @@ class MainActivity : Activity() {
                 if (name.text.isBlank() || q < 0 || min < 0) {
                     Toast.makeText(this, "Enter a name and valid nonnegative quantities.", Toast.LENGTH_SHORT).show()
                 } else try {
-                    store.addItem(activeInventoryId, name.text.toString(), q, min)
+                    if (existing == null) {
+                        store.addItem(activeInventoryId, name.text.toString(), q, min)
+                    } else {
+                        check(store.updateItem(existing.id, activeInventoryId, name.text.toString(), q, min))
+                    }
                     dialog.dismiss(); draw()
                 } catch (e: Exception) {
                     Toast.makeText(this, "Could not save item.", Toast.LENGTH_SHORT).show()
+                }
+            }
+            if (existing != null) {
+                dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                    AlertDialog.Builder(this).setTitle("Delete ${existing.name}?")
+                        .setMessage("This removes the item from this inventory. It cannot be undone.")
+                        .setPositiveButton("Delete") { _, _ ->
+                            if (store.deleteItem(existing.id, activeInventoryId)) {
+                                dialog.dismiss(); draw()
+                            } else Toast.makeText(this, "Item no longer exists.", Toast.LENGTH_SHORT).show()
+                        }.setNegativeButton("Cancel", null).show()
                 }
             }
         }
