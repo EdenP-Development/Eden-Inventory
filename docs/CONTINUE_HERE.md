@@ -2,7 +2,7 @@
 Updated: 2026-12-01
 
 ## Status
-Repository ownership verified at `EdenP-Development/Eden-Inventory` (public, main). INV-01 implementation source committed directly on main: Android Gradle scaffold; native Activity for switching/creating inventories, adding items, adjusting quantities, low-stock indicators, independently adding/checking/removing shopping entries; SQLite schema v1 with foreign keys and no drop-on-upgrade; generic plan availability calculator and seven JUnit tests; push/PR GitHub Actions build + test workflow. No successful Gradle build, emulator, physical-device QA, backup/restore, plan UI, or release established yet. No APK delivered. Do not infer a completed Android toolchain or chosen license.
+Repository ownership verified at `EdenP-Development/Eden-Inventory` (public, main). INV-01 implementation source committed directly on main: Android Gradle scaffold; native Activity for switching/creating inventories, adding items, adjusting quantities, low-stock indicators, independently adding/checking/removing shopping entries; SQLite schema currently v3 with versioned non-destructive migration paths and foreign keys; generic plan availability calculator and seven JUnit tests; push/PR GitHub Actions build + test workflow. No successful Gradle build, emulator, physical-device QA, backup/restore, plan UI, or release established yet. No APK delivered. Do not infer a completed Android toolchain or chosen license.
 
 ## Owner direction
 Build practical, easy-to-understand software. Household and business uses share a configurable engine without forcing grocery-centric language. Multiple inventories; shopping lists usable independently; optional generic Plans for recipes, builds, kits; color + label readiness indicators; local-first and no mandatory account. Keep effort proportional and do not make maintaining inventory a second job.
@@ -15,6 +15,14 @@ Build practical, easy-to-understand software. Household and business uses share 
 - [Hub Inventory discovery brief](https://github.com/EdenP-Development/Eden-Development-Standards/blob/main/ideas/EDEN_INVENTORY_BRIEF.md)
 - [Hub project starter](https://github.com/EdenP-Development/Eden-Development-Standards/blob/main/templates/NEW_PROJECT_STARTER.md)
 - [Hub reusable toolkit](https://github.com/EdenP-Development/Eden-Development-Standards/blob/main/DEVELOPMENT_TOOLKIT.md)
+
+## Verification checkpoint — 2026-12-01 (latest)
+- GitHub workflow now has two jobs: `verify` compiles debug app + Android test APK and runs JVM/SQLite scripts; `instrumented` uses Android Emulator Runner (API 35) to execute `connectedDebugAndroidTest` and retain test reports. This is a **workflow configuration**, not proof it passed.
+- Android instrumented tests now include: initial restock requires checked entry; restock is single-use; source vs copied list independence; v1/v2 database upgrades; rejected overflow restock preserves stock/link; deletion of linked stock preserves the shopping entry.
+- Independently ran a *local Python SQLite-equivalent rehearsal* of the v1->v3 and v2->v3 migration SQL including FK SET NULL; both returned PASS. This did not run the checked-in Python scripts verbatim or use Android/Gradle.
+- Combined GitHub commit statuses are empty for current commit, which does **not** imply CI pass or fail. Full Actions run details are not retrievable from the available connector in this session.
+- No compiled/downloadable APK, emulator screenshots or actual instrumentation pass verified. Before asking anyone to use this with real data, verify Actions, complete UI QA and add usable backup/restore.
+- Current app database schema is **v3** (old chronological notes below may refer to past v1/v2). Initial Android implementation is still provisional, not beta/release-ready.
 
 ## INV-03/INV-05 verification foundation — 2026-12-01
 - Added Android instrumentation tests under `app/src/androidTest`: fresh install and explicit one-time restock; reused-list independence; real SQLiteOpenHelper upgrades v1->v3 and v2->v3 with preserved legacy entries and inventory.
@@ -60,4 +68,4 @@ Build practical, easy-to-understand software. Household and business uses share 
 First inspect actual GitHub Actions results and repair any build/test failure; statuses alone are insufficient. Verify UI on emulator, including small-screen scrolling, rotation, item increments/decrements, and offline persistence. Named shopping lists and basic item editing are source-implemented. Next verify CI/Android runtime and instrumented upgrades/restocking, then refine shopping-entry editing and list templates before plan UI. Establish migration tests and user-exportable backup before upgrades or personal-data reliance. SQLiteOpenHelper is a minimal starting implementation; reassess Room when schema/queries grow. Do not copy the web starter as production Android storage. Preserve owner choices and future upgrades.
 
 ## Outstanding
-Provisional debug application ID is `com.edenpractical.inventory`; it is not a final signing/release identity. License, release signing, final design, installation/distribution, business security model, on-device backup, and physical QA are not selected/verified. Android backup is disabled until an explicit recovery/export path exists; local app removal can lose data. Schema v1 has no migration yet; never ship destructive migrations. No publication authorized.
+Provisional debug application ID is `com.edenpractical.inventory`; it is not a final signing/release identity. License, release signing, final design, installation/distribution, business security model, on-device backup, and physical QA are not selected/verified. Android backup is disabled until an explicit recovery/export path exists; local app removal can lose data. Schema v3 includes migrations from v1/v2. Continue testing migrations and never ship destructive upgrades. No publication authorized.
