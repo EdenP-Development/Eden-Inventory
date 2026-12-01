@@ -7,9 +7,10 @@ import android.database.sqlite.SQLiteOpenHelper
 
 data class Inventory(val id: Long, val name: String)
 data class StockItem(val id: Long, val inventoryId: Long, val name: String, val quantity: Int, val minimum: Int)
-data class ShoppingEntry(val id: Long, val name: String, val checked: Boolean)
+data class ShoppingList(val id: Long, val name: String)
+data class ShoppingEntry(val id: Long, val listId: Long, val name: String, val checked: Boolean)
 
-class InventoryDatabase(context: Context) : SQLiteOpenHelper(context, "eden_inventory.db", null, 1) {
+class InventoryDatabase(context: Context) : SQLiteOpenHelper(context, "eden_inventory.db", null, 2) {
     override fun onConfigure(db: SQLiteDatabase) {
         db.setForeignKeyConstraintsEnabled(true)
     }
@@ -17,13 +18,24 @@ class InventoryDatabase(context: Context) : SQLiteOpenHelper(context, "eden_inve
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE inventories (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL CHECK(length(trim(name)) > 0))")
         db.execSQL("CREATE TABLE items (id INTEGER PRIMARY KEY AUTOINCREMENT, inventory_id INTEGER NOT NULL REFERENCES inventories(id) ON DELETE CASCADE, name TEXT NOT NULL CHECK(length(trim(name)) > 0), quantity INTEGER NOT NULL DEFAULT 0 CHECK(quantity >= 0), minimum INTEGER NOT NULL DEFAULT 0 CHECK(minimum >= 0))")
-        db.execSQL("CREATE TABLE shopping (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL CHECK(length(trim(name)) > 0), checked INTEGER NOT NULL DEFAULT 0 CHECK(checked IN (0,1)))")
+        db.execSQL("CREATE TABLE shopping_lists (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL CHECK(length(trim(name)) > 0))")
+        db.execSQL("INSERT INTO shopping_lists(id,name) VALUES (1, 'Shopping List')")
+        db.execSQL("CREATE TABLE shopping (id INTEGER PRIMARY KEY AUTOINCREMENT, list_id INTEGER NOT NULL REFERENCES shopping_lists(id) ON DELETE CASCADE, name TEXT NOT NULL CHECK(length(trim(name)) > 0), checked INTEGER NOT NULL DEFAULT 0 CHECK(checked IN (0,1)))")
         db.execSQL("INSERT INTO inventories(name) VALUES ('My Inventory')")
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        // Future migrations must preserve records. Never drop tables on upgrade.
-        throw IllegalStateException("No migration defined from schema version " + oldVersion)
+        if (oldVersion == 1 && newVersion == 2) {
+            // SQLiteOpenHelper wraps onUpgrade in a transaction.
+            db.execSQL("CREATE TABLE shopping_lists (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL CHECK(length(trim(name)) > 0))")
+            db.execSQL("INSERT INTO shopping_lists(id,name) VALUES (1, 'Shopping List')")
+            db.execSQL("CREATE TABLE shopping_migrated (id INTEGER PRIMARY KEY AUTOINCREMENT, list_id INTEGER NOT NULL REFERENCES shopping_lists(id) ON DELETE CASCADE, name TEXT NOT NULL CHECK(length(trim(name)) > 0), checked INTEGER NOT NULL DEFAULT 0 CHECK(checked IN (0,1)))")
+            db.execSQL("INSERT INTO shopping_migrated(id,list_id,name,checked) SELECT id,1,name,checked FROM shopping")
+            db.execSQL("DROP TABLE shopping")
+            db.execSQL("ALTER TABLE shopping_migrated RENAME TO shopping")
+        } else {
+            throw IllegalStateException("No supported migration from version " + oldVersion + " to " + newVersion)
+        }
     }
 
     fun inventories(): List<Inventory> = readableDatabase.rawQuery(
@@ -89,18 +101,35 @@ class InventoryDatabase(context: Context) : SQLiteOpenHelper(context, "eden_inve
         writableDatabase.delete("items", "id=? AND inventory_id=?",
             arrayOf(id.toString(), inventoryId.toString())) == 1
 
-    fun shopping(): List<ShoppingEntry> = readableDatabase.rawQuery(
-        "SELECT id,name,checked FROM shopping ORDER BY checked ASC,id DESC", null
+    fun shoppingLists(): List<ShoppingList> = readableDatabase.rawQuery(
+        "SELECT id,name FROM shopping_lists ORDER BY id", null
     ).use { cursor ->
         buildList {
-            while (cursor.moveToNext()) add(ShoppingEntry(cursor.getLong(0), cursor.getString(1), cursor.getInt(2) == 1))
+            while (cursor.moveToNext()) add(ShoppingList(cursor.getLong(0), cursor.getString(1)))
         }
     }
 
-    fun addShopping(name: String) {
+    fun addShoppingList(name: String): Long {
         val value = name.trim()
         require(value.isNotEmpty() && value.length <= 100)
-        writableDatabase.insertOrThrow("shopping", null, ContentValues().apply { put("name", value) })
+        return writableDatabase.insertOrThrow("shopping_lists", null, ContentValues().apply { put("name", value) })
+    }
+
+    fun shopping(listId: Long): List<ShoppingEntry> = readableDatabase.rawQuery(
+        "SELECT id,list_id,name,checked FROM shopping WHERE list_id=? ORDER BY checked ASC,id DESC",
+        arrayOf(listId.toString())
+    ).use { cursor ->
+        buildList {
+            while (cursor.moveToNext()) add(ShoppingEntry(cursor.getLong(0), cursor.getLong(1), cursor.getString(2), cursor.getInt(3) == 1))
+        }
+    }
+
+    fun addShopping(listId: Long, name: String) {
+        val value = name.trim()
+        require(value.isNotEmpty() && value.length <= 100)
+        writableDatabase.insertOrThrow("shopping", null, ContentValues().apply {
+            put("list_id", listId); put("name", value)
+        })
     }
 
     fun setShoppingChecked(id: Long, checked: Boolean) {
