@@ -16,6 +16,14 @@ Build practical, easy-to-understand software. Household and business uses share 
 - [Hub project starter](https://github.com/EdenP-Development/Eden-Development-Standards/blob/main/templates/NEW_PROJECT_STARTER.md)
 - [Hub reusable toolkit](https://github.com/EdenP-Development/Eden-Development-Standards/blob/main/DEVELOPMENT_TOOLKIT.md)
 
+## INV-03 reusable list increment — 2026-12-01
+- Added **Reuse list** to make a new named shopping list from a selected existing list, resetting checked states, copying quantities, preserving the source, and intentionally omitting inventory links. This supports weekly essentials as reusable source lists without a new template schema or forced recurring calendar.
+- Added **Rename** for lists and **Edit item** for shopping entries (name and positive integer amount).
+- Kept schema v3, so this change does not introduce another database migration.
+- Added `scripts/verify_list_reuse.py` as a focused source-SQL SQLite rehearsal and a CI step invoking it. **Execution of that committed script and Android build/test success are not confirmed in this session.**
+- Open limitations: no dedicated template badge/manager, no recurring scheduling, no shopping-entry undo history, no business multi-user capability. Copied entries intentionally do not retain item links and must be manually relinked if restocking is wanted.
+- Next: obtain actual green Android build plus screenshot/device checks, then improve list usability and introduce user-controlled backup before releasing test builds.
+
 ## INV-03 quantity/link/restock increment — 2026-12-01
 - Database schema v3 adds positive whole-number shopping quantities and nullable links to a stock item. Free-text shopping stays supported.
 - Shopping UI now allows entering quantity, selecting a linked item across inventories, and explicitly confirming a stock increase for a checked linked entry. Checking off never changes stock automatically.
