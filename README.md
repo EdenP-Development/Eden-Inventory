@@ -4,9 +4,9 @@ An adaptable, local-first inventory and shopping-list application concept from E
 
 Track supplies and quantities, make quick shopping lists, and eventually compare saved **plans** (recipes, woodworking builds or supply kits) against what is on hand. One flexible foundation for household, workshop and small-business use, with optional templates rather than fixed editions.
 
-**Status:** Early project planning. No functional app or release is available yet.
+**Status:** INV-01 source foundation committed. Native Android UI and SQLite-backed inventory/shopping code are present; build, emulator/phone verification, backups and release readiness are **not yet confirmed**. Not a public release.
 
-- [Project brief and proposed first usable slice](docs/PROJECT_BRIEF.md)
+- [Android foundation workflow](.github/workflows/android.yml)\n- [Project brief and proposed first usable slice](docs/PROJECT_BRIEF.md)
 - [Current development handoff](docs/CONTINUE_HERE.md)
 - [Eden Development Standards hub](https://github.com/EdenP-Development/Eden-Development-Standards)
 - [Original Inventory brainstorming and research](https://github.com/EdenP-Development/Eden-Development-Standards/blob/main/ideas/EDEN_INVENTORY_BRIEF.md)
