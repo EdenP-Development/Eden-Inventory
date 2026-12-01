@@ -16,6 +16,14 @@ Build practical, easy-to-understand software. Household and business uses share 
 - [Hub project starter](https://github.com/EdenP-Development/Eden-Development-Standards/blob/main/templates/NEW_PROJECT_STARTER.md)
 - [Hub reusable toolkit](https://github.com/EdenP-Development/Eden-Development-Standards/blob/main/DEVELOPMENT_TOOLKIT.md)
 
+## INV-03/INV-05 verification foundation — 2026-12-01
+- Added Android instrumentation tests under `app/src/androidTest`: fresh install and explicit one-time restock; reused-list independence; real SQLiteOpenHelper upgrades v1->v3 and v2->v3 with preserved legacy entries and inventory.
+- Added AndroidX test dependencies and CI step to compile `assembleDebugAndroidTest` alongside `assembleDebug` and JVM unit tests. The tests are **not executed** by this build step; running instrumentation requires an emulator/device.
+- Added CI artifact retention of the debug APK for 14 days when preceding build/test steps pass. No APK has been downloaded, installed, or verified in this session.
+- CI status via available repository status interfaces is insufficient to confirm workflow success; owner can inspect `https://github.com/EdenP-Development/Eden-Inventory/actions`. Do not claim green CI, compiled APK, successful Android migration or release.
+- Next: confirm workflow completes successfully; if not, inspect failing job logs and repair. Then execute instrumented tests on disposable emulator, review screens in narrow/large-font conditions, and implement tested user-controlled export/restore before storing real household or business data.
+- Do not distribute current debug build as a stable beta or rely on it for production records; Android backup is disabled and there is no in-app export/restore yet.
+
 ## INV-03 reusable list increment — 2026-12-01
 - Added **Reuse list** to make a new named shopping list from a selected existing list, resetting checked states, copying quantities, preserving the source, and intentionally omitting inventory links. This supports weekly essentials as reusable source lists without a new template schema or forced recurring calendar.
 - Added **Rename** for lists and **Edit item** for shopping entries (name and positive integer amount).
