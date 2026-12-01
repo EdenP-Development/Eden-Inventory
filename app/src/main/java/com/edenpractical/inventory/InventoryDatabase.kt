@@ -57,12 +57,37 @@ class InventoryDatabase(context: Context) : SQLiteOpenHelper(context, "eden_inve
         })
     }
 
-    fun adjustItem(id: Long, delta: Int) {
-        writableDatabase.execSQL(
-            "UPDATE items SET quantity = MAX(0, quantity + ?) WHERE id = ?",
-            arrayOf(delta, id)
-        )
+    /** Returns false if the item does not exist or the change would overflow/underflow. */
+    fun adjustItem(id: Long, delta: Int): Boolean {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val existing = db.rawQuery("SELECT quantity FROM items WHERE id=?", arrayOf(id.toString())).use {
+                if (it.moveToFirst()) it.getInt(0) else null
+            } ?: return false
+            val changed = QuantityRules.adjust(existing, delta) ?: return false
+            val affected = db.update("items", ContentValues().apply { put("quantity", changed) },
+                "id=? AND quantity=?", arrayOf(id.toString(), existing.toString()))
+            if (affected != 1) return false
+            db.setTransactionSuccessful()
+            return true
+        } finally {
+            db.endTransaction()
+        }
     }
+
+    fun updateItem(id: Long, inventoryId: Long, name: String, quantity: Int, minimum: Int): Boolean {
+        val value = name.trim()
+        require(value.isNotEmpty() && value.length <= 100 && quantity >= 0 && minimum >= 0)
+        val affected = writableDatabase.update("items", ContentValues().apply {
+            put("name", value); put("quantity", quantity); put("minimum", minimum)
+        }, "id=? AND inventory_id=?", arrayOf(id.toString(), inventoryId.toString()))
+        return affected == 1
+    }
+
+    fun deleteItem(id: Long, inventoryId: Long): Boolean =
+        writableDatabase.delete("items", "id=? AND inventory_id=?",
+            arrayOf(id.toString(), inventoryId.toString())) == 1
 
     fun shopping(): List<ShoppingEntry> = readableDatabase.rawQuery(
         "SELECT id,name,checked FROM shopping ORDER BY checked ASC,id DESC", null
