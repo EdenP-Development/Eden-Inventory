@@ -8,9 +8,9 @@ import android.database.sqlite.SQLiteOpenHelper
 data class Inventory(val id: Long, val name: String)
 data class StockItem(val id: Long, val inventoryId: Long, val name: String, val quantity: Int, val minimum: Int)
 data class ShoppingList(val id: Long, val name: String)
-data class ShoppingEntry(val id: Long, val listId: Long, val name: String, val checked: Boolean)
+data class ShoppingEntry(val id: Long, val listId: Long, val name: String, val checked: Boolean, val amount: Int, val itemId: Long?)
 
-class InventoryDatabase(context: Context) : SQLiteOpenHelper(context, "eden_inventory.db", null, 2) {
+class InventoryDatabase(context: Context) : SQLiteOpenHelper(context, "eden_inventory.db", null, 3) {
     override fun onConfigure(db: SQLiteDatabase) {
         db.setForeignKeyConstraintsEnabled(true)
     }
@@ -20,12 +20,13 @@ class InventoryDatabase(context: Context) : SQLiteOpenHelper(context, "eden_inve
         db.execSQL("CREATE TABLE items (id INTEGER PRIMARY KEY AUTOINCREMENT, inventory_id INTEGER NOT NULL REFERENCES inventories(id) ON DELETE CASCADE, name TEXT NOT NULL CHECK(length(trim(name)) > 0), quantity INTEGER NOT NULL DEFAULT 0 CHECK(quantity >= 0), minimum INTEGER NOT NULL DEFAULT 0 CHECK(minimum >= 0))")
         db.execSQL("CREATE TABLE shopping_lists (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL CHECK(length(trim(name)) > 0))")
         db.execSQL("INSERT INTO shopping_lists(id,name) VALUES (1, 'Shopping List')")
-        db.execSQL("CREATE TABLE shopping (id INTEGER PRIMARY KEY AUTOINCREMENT, list_id INTEGER NOT NULL REFERENCES shopping_lists(id) ON DELETE CASCADE, name TEXT NOT NULL CHECK(length(trim(name)) > 0), checked INTEGER NOT NULL DEFAULT 0 CHECK(checked IN (0,1)))")
+        db.execSQL("CREATE TABLE shopping (id INTEGER PRIMARY KEY AUTOINCREMENT, list_id INTEGER NOT NULL REFERENCES shopping_lists(id) ON DELETE CASCADE, name TEXT NOT NULL CHECK(length(trim(name)) > 0), checked INTEGER NOT NULL DEFAULT 0 CHECK(checked IN (0,1)), amount INTEGER NOT NULL DEFAULT 1 CHECK(amount > 0), item_id INTEGER REFERENCES items(id) ON DELETE SET NULL)")
         db.execSQL("INSERT INTO inventories(name) VALUES ('My Inventory')")
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        if (oldVersion == 1 && newVersion == 2) {
+        if (oldVersion < 1 || oldVersion > 3 || newVersion != 3) throw IllegalStateException("Unsupported migration $oldVersion -> $newVersion")
+        if (oldVersion == 1) {
             // SQLiteOpenHelper wraps onUpgrade in a transaction.
             db.execSQL("CREATE TABLE shopping_lists (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL CHECK(length(trim(name)) > 0))")
             db.execSQL("INSERT INTO shopping_lists(id,name) VALUES (1, 'Shopping List')")
@@ -33,8 +34,10 @@ class InventoryDatabase(context: Context) : SQLiteOpenHelper(context, "eden_inve
             db.execSQL("INSERT INTO shopping_migrated(id,list_id,name,checked) SELECT id,1,name,checked FROM shopping")
             db.execSQL("DROP TABLE shopping")
             db.execSQL("ALTER TABLE shopping_migrated RENAME TO shopping")
-        } else {
-            throw IllegalStateException("No supported migration from version " + oldVersion + " to " + newVersion)
+        }
+        if (oldVersion <= 2) {
+            db.execSQL("ALTER TABLE shopping ADD COLUMN amount INTEGER NOT NULL DEFAULT 1 CHECK(amount > 0)")
+            db.execSQL("ALTER TABLE shopping ADD COLUMN item_id INTEGER REFERENCES items(id) ON DELETE SET NULL")
         }
     }
 
@@ -116,20 +119,48 @@ class InventoryDatabase(context: Context) : SQLiteOpenHelper(context, "eden_inve
     }
 
     fun shopping(listId: Long): List<ShoppingEntry> = readableDatabase.rawQuery(
-        "SELECT id,list_id,name,checked FROM shopping WHERE list_id=? ORDER BY checked ASC,id DESC",
+        "SELECT id,list_id,name,checked,amount,item_id FROM shopping WHERE list_id=? ORDER BY checked ASC,id DESC",
         arrayOf(listId.toString())
     ).use { cursor ->
         buildList {
-            while (cursor.moveToNext()) add(ShoppingEntry(cursor.getLong(0), cursor.getLong(1), cursor.getString(2), cursor.getInt(3) == 1))
+            while (cursor.moveToNext()) add(ShoppingEntry(cursor.getLong(0), cursor.getLong(1), cursor.getString(2), cursor.getInt(3) == 1, cursor.getInt(4), if (cursor.isNull(5)) null else cursor.getLong(5)))
         }
     }
 
-    fun addShopping(listId: Long, name: String) {
+    fun addShopping(listId: Long, name: String, amount: Int = 1, itemId: Long? = null) {
         val value = name.trim()
-        require(value.isNotEmpty() && value.length <= 100)
+        require(value.isNotEmpty() && value.length <= 100 && amount > 0)
         writableDatabase.insertOrThrow("shopping", null, ContentValues().apply {
-            put("list_id", listId); put("name", value)
+            put("list_id", listId); put("name", value); put("amount", amount)
+            if (itemId != null) put("item_id", itemId)
         })
+    }
+
+    /** Commit a purchase explicitly, exactly once. Checked items are not automatically restocked. */
+    fun confirmRestock(entryId: Long, listId: Long): Boolean {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val entry = db.rawQuery(
+                "SELECT item_id,amount,checked FROM shopping WHERE id=? AND list_id=?",
+                arrayOf(entryId.toString(), listId.toString())
+            ).use { cursor ->
+                if (!cursor.moveToFirst() || cursor.isNull(0)) null
+                else Triple(cursor.getLong(0), cursor.getInt(1), cursor.getInt(2))
+            } ?: return false
+            // Only checked entries can be restocked. Unlink on success to avoid duplicate application.
+            if (entry.third != 1 || entry.second <= 0) return false
+            val oldCount = db.rawQuery("SELECT quantity FROM items WHERE id=?", arrayOf(entry.first.toString())).use {
+                if (it.moveToFirst()) it.getInt(0) else null
+            } ?: return false
+            val updated = QuantityRules.adjust(oldCount, entry.second) ?: return false
+            if (db.update("items", ContentValues().apply { put("quantity", updated) },
+                    "id=? AND quantity=?", arrayOf(entry.first.toString(), oldCount.toString())) != 1) return false
+            if (db.update("shopping", ContentValues().apply { putNull("item_id") },
+                    "id=? AND list_id=? AND item_id=?", arrayOf(entryId.toString(), listId.toString(), entry.first.toString())) != 1) return false
+            db.setTransactionSuccessful()
+            return true
+        } finally { db.endTransaction() }
     }
 
     fun setShoppingChecked(id: Long, checked: Boolean) {
