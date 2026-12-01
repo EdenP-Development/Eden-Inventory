@@ -7,8 +7,8 @@ Build the smallest working slice, verify it, protect its data, then expand only 
 | Stage | Goal | Entry / exit evidence | Status |
 | --- | --- | --- | --- |
 | INV-00 | Direction, repo transfer and product brief | Repo under EdenP organization; brief and handoff linked | **Documented** |
-| INV-01 | Native foundation: offline inventory and simple shopping | Source, schema, UI and tests committed; Gradle build, unit tests, emulator behavior verified | **Source committed; verification pending** |
-| INV-02 | Correctness/usability baseline | Passing CI, app cold/warm start, offline restart persistence, long/narrow screen and touch review; item edits, meaningful errors and basic migration checks | **Planned** |
+| INV-01 | Native foundation: offline inventory and simple shopping | Source, schema, UI and tests committed; Gradle build, unit tests, emulator behavior verified | **Source + instrumented tests committed; verification pending** |
+| INV-02 | Correctness/usability baseline | Passing CI and Android integration tests, app cold/warm start, offline restart persistence, long/narrow screen and touch review; item edits, meaningful errors and basic migration checks | **Planned** |
 | INV-03 | Lists and shopping link | Multiple named lists; free-text items, quantities, reusable essentials lists, inventory suggestions, explicit confirmed restock, undo and tests | **Source: named lists, quantities, stock links/restock, safe copy/rename/edit; build/device verification pending** |
 | INV-04 | Plans / availability | Save/edit recipe, build or kit; exact requirements and compatible units; Ready/Almost/Needs supplies/Unknown; shortages and purchase list; tests | **Planned** |
 | INV-05 | Personal data reliability beta candidate | Export, independently tested restore, upgrade preservation, recovery UX, accessibility, real-device QA, privacy/release review | **Planned** |
