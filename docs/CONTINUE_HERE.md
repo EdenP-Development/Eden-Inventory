@@ -16,6 +16,14 @@ Build practical, easy-to-understand software. Household and business uses share 
 - [Hub project starter](https://github.com/EdenP-Development/Eden-Development-Standards/blob/main/templates/NEW_PROJECT_STARTER.md)
 - [Hub reusable toolkit](https://github.com/EdenP-Development/Eden-Development-Standards/blob/main/DEVELOPMENT_TOOLKIT.md)
 
+## INV-03 quantity/link/restock increment — 2026-12-01
+- Database schema v3 adds positive whole-number shopping quantities and nullable links to a stock item. Free-text shopping stays supported.
+- Shopping UI now allows entering quantity, selecting a linked item across inventories, and explicitly confirming a stock increase for a checked linked entry. Checking off never changes stock automatically.
+- Confirmed restock runs in a database transaction, checks amount/overflow/item existence and unlinks the entry after success to prevent accidentally applying it again. Deleting a catalog item makes linked shopping entries ordinary free-text entries via foreign-key SET NULL.
+- Upgrade v1->v3 and v2->v3 SQL rehearsals both passed against local in-memory SQLite fixtures (preserved entry IDs/check marks/amount defaults, checked FK behavior). Repository script and CI workflow updated; the committed script itself still needs CI execution confirmation.
+- **Not yet implemented:** editing shopping entries/amount after creation, fraction/unit conversion, recurring templates, historical purchase ledger, multi-device sync, backup/restore. Restock is integer stock counts only.
+- **Verification still needed:** Android build/test job, instrumented upgrade and restock tests, emulator UI and physical device. Do not claim working APK.
+
 ## INV-03 incremental checkpoint — 2026-12-01
 - **Implemented, not build-verified:** multiple named shopping lists, switching and creating lists in the Android screen, separate entry queries per list, and restoration of active list across ordinary Activity recreation.
 - **Schema v2:** existing v1 shopping entries are moved transactionally into the default "Shopping List", retaining IDs and checked states. Added SQL migration rehearsal script and a GitHub Actions step that executes it before Gradle. Local SQLite rehearsal of equivalent SQL succeeded (three old entries, foreign keys and independent new list). The committed script still needs CI evidence, and Android SQLiteOpenHelper upgrade is not device-verified.
@@ -33,7 +41,7 @@ Build practical, easy-to-understand software. Household and business uses share 
 2026-12-01: living CONOPS, App Bible and roadmap added in this repository. They document agreed direction, provisional choices and staged development; do not override verified source state or imply tests passed.
 
 ## Next execution
-First inspect actual GitHub Actions results and repair any build/test failure; statuses alone are insufficient. Verify UI on emulator, including small-screen scrolling, rotation, item increments/decrements, and offline persistence. Named shopping lists and basic item editing are source-implemented. Next verify CI/Android runtime, add shopping quantities and item-to-list links, then plan UI. Establish migration tests and user-exportable backup before upgrades or personal-data reliance. SQLiteOpenHelper is a minimal starting implementation; reassess Room when schema/queries grow. Do not copy the web starter as production Android storage. Preserve owner choices and future upgrades.
+First inspect actual GitHub Actions results and repair any build/test failure; statuses alone are insufficient. Verify UI on emulator, including small-screen scrolling, rotation, item increments/decrements, and offline persistence. Named shopping lists and basic item editing are source-implemented. Next verify CI/Android runtime and instrumented upgrades/restocking, then refine shopping-entry editing and list templates before plan UI. Establish migration tests and user-exportable backup before upgrades or personal-data reliance. SQLiteOpenHelper is a minimal starting implementation; reassess Room when schema/queries grow. Do not copy the web starter as production Android storage. Preserve owner choices and future upgrades.
 
 ## Outstanding
 Provisional debug application ID is `com.edenpractical.inventory`; it is not a final signing/release identity. License, release signing, final design, installation/distribution, business security model, on-device backup, and physical QA are not selected/verified. Android backup is disabled until an explicit recovery/export path exists; local app removal can lose data. Schema v1 has no migration yet; never ship destructive migrations. No publication authorized.
