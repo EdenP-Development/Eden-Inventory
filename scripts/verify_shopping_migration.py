@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Validate the SQL in InventoryDatabase.onUpgrade against a v1 shopping fixture.
-This is a SQLite logic check, not an Android runtime / SQLiteOpenHelper instrumentation test.
+"""SQLite rehearsal of Kotlin migration SQL from v1 and v2 to v3.
+Does not replace Android SQLiteOpenHelper instrumentation or real-device upgrade tests.
 """
 from pathlib import Path
 import re
@@ -9,23 +9,36 @@ import sqlite3
 source = (Path(__file__).resolve().parents[1] / "app/src/main/java/com/edenpractical/inventory/InventoryDatabase.kt").read_text()
 upgrade = source.split("override fun onUpgrade(", 1)[1].split("    fun inventories():", 1)[0]
 statements = re.findall(r'db\.execSQL\("([^"]+)"\)', upgrade)
-assert len(statements) == 6, f"Expected exactly six v1-v2 migration SQL statements, found {len(statements)}"
+assert len(statements) == 8, f"Expected 8 migration statements, found {len(statements)}"
 
-db = sqlite3.connect(":memory:")
-db.execute("PRAGMA foreign_keys=ON")
-db.execute("CREATE TABLE shopping (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL CHECK(length(trim(name)) > 0), checked INTEGER NOT NULL DEFAULT 0 CHECK(checked IN (0,1)))")
-db.executemany("INSERT INTO shopping(name,checked) VALUES (?,?)", [("milk", 0), ("bread", 1), ("eggs", 0)])
-db.commit()
-with db:
-    for sql in statements:
-        db.execute(sql)
+def create_old(version):
+    db = sqlite3.connect(":memory:")
+    db.execute("PRAGMA foreign_keys=ON")
+    db.execute("CREATE TABLE inventories (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)")
+    db.execute("CREATE TABLE items (id INTEGER PRIMARY KEY AUTOINCREMENT, inventory_id INTEGER NOT NULL REFERENCES inventories(id), name TEXT NOT NULL, quantity INTEGER NOT NULL)")
+    db.execute("INSERT INTO inventories(name) VALUES ('Household')")
+    db.execute("INSERT INTO items(inventory_id,name,quantity) VALUES (1,'milk',2)")
+    if version == 2:
+        db.execute("CREATE TABLE shopping_lists (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)")
+        db.execute("INSERT INTO shopping_lists(id,name) VALUES (1,'Shopping List')")
+        db.execute("CREATE TABLE shopping (id INTEGER PRIMARY KEY AUTOINCREMENT, list_id INTEGER NOT NULL REFERENCES shopping_lists(id), name TEXT NOT NULL, checked INTEGER NOT NULL)")
+        db.execute("INSERT INTO shopping(list_id,name,checked) VALUES (1,'milk',1)")
+    else:
+        db.execute("CREATE TABLE shopping (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, checked INTEGER NOT NULL)")
+        db.execute("INSERT INTO shopping(name,checked) VALUES ('milk',1)")
+    db.commit()
+    return db
 
-rows = db.execute("SELECT id,list_id,name,checked FROM shopping ORDER BY id").fetchall()
-assert rows == [(1,1,"milk",0),(2,1,"bread",1),(3,1,"eggs",0)], rows
-assert db.execute("PRAGMA foreign_key_check").fetchall() == []
-db.execute("INSERT INTO shopping_lists(name) VALUES ('Workshop')")
-new_id = db.execute("SELECT last_insert_rowid()").fetchone()[0]
-db.execute("INSERT INTO shopping(list_id,name,checked) VALUES (?,?,?)", (new_id, "screws", 0))
-assert db.execute("SELECT count(*) FROM shopping WHERE list_id=1").fetchone()[0] == 3
-assert db.execute("SELECT count(*) FROM shopping WHERE list_id=?", (new_id,)).fetchone()[0] == 1
-print("PASS: v1 shopping rows, flags and IDs preserved; named lists isolated; foreign keys valid")
+for version in (1, 2):
+    db = create_old(version)
+    with db:
+        for stmt in (statements if version == 1 else statements[-2:]):
+            db.execute(stmt)
+    assert db.execute("SELECT id,list_id,name,checked,amount,item_id FROM shopping").fetchall() == [(1,1,'milk',1,1,None)]
+    assert db.execute("SELECT quantity FROM items WHERE id=1").fetchone() == (2,)
+    db.execute("INSERT INTO shopping(list_id,name,checked,amount,item_id) VALUES (1,'more milk',0,3,1)")
+    assert db.execute("PRAGMA foreign_key_check").fetchall() == []
+    db.execute("DELETE FROM items WHERE id=1")
+    assert db.execute("SELECT item_id FROM shopping WHERE name='more milk'").fetchone() == (None,)
+    db.close()
+print("PASS: v1 and v2 shopping rows, stock, checked states preserved in v3, link SET NULL works")
