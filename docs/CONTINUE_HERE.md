@@ -16,6 +16,12 @@ Build practical, easy-to-understand software. Household and business uses share 
 - [Hub project starter](https://github.com/EdenP-Development/Eden-Development-Standards/blob/main/templates/NEW_PROJECT_STARTER.md)
 - [Hub reusable toolkit](https://github.com/EdenP-Development/Eden-Development-Standards/blob/main/DEVELOPMENT_TOOLKIT.md)
 
+## INV-03 incremental checkpoint — 2026-12-01
+- **Implemented, not build-verified:** multiple named shopping lists, switching and creating lists in the Android screen, separate entry queries per list, and restoration of active list across ordinary Activity recreation.
+- **Schema v2:** existing v1 shopping entries are moved transactionally into the default "Shopping List", retaining IDs and checked states. Added SQL migration rehearsal script and a GitHub Actions step that executes it before Gradle. Local SQLite rehearsal of equivalent SQL succeeded (three old entries, foreign keys and independent new list). The committed script still needs CI evidence, and Android SQLiteOpenHelper upgrade is not device-verified.
+- **Small-phone source adjustment:** inventory and shopping controls placed beneath labels to avoid single-row crowding; actual visual/device acceptance remains pending.
+- **Unchanged limits:** one quantity per item, no named-list renaming/deletion, no list templates or purchase quantities, no confirmed restock integration, no backup/restore UI. Do not claim an APK or passing Android build.
+
 ## INV-02 incremental implementation — 2026-12-01
 - Stock adjustments now reject underflow/overflow rather than silently clamping to zero. Database adjustment uses transaction plus conditional row update.
 - Added pure QuantityRules helper and six JUnit test cases covering stock arithmetic and low-stock threshold behavior.
@@ -27,7 +33,7 @@ Build practical, easy-to-understand software. Household and business uses share 
 2026-12-01: living CONOPS, App Bible and roadmap added in this repository. They document agreed direction, provisional choices and staged development; do not override verified source state or imply tests passed.
 
 ## Next execution
-First inspect actual GitHub Actions results and repair any build/test failure; statuses alone are insufficient. Verify UI on emulator, including small-screen scrolling, rotation, item increments/decrements, and offline persistence. Then add named shopping lists, editing and item-to-list links, followed by plan UI. Establish migration tests and user-exportable backup before upgrades or personal-data reliance. SQLiteOpenHelper is a minimal starting implementation; reassess Room when schema/queries grow. Do not copy the web starter as production Android storage. Preserve owner choices and future upgrades.
+First inspect actual GitHub Actions results and repair any build/test failure; statuses alone are insufficient. Verify UI on emulator, including small-screen scrolling, rotation, item increments/decrements, and offline persistence. Named shopping lists and basic item editing are source-implemented. Next verify CI/Android runtime, add shopping quantities and item-to-list links, then plan UI. Establish migration tests and user-exportable backup before upgrades or personal-data reliance. SQLiteOpenHelper is a minimal starting implementation; reassess Room when schema/queries grow. Do not copy the web starter as production Android storage. Preserve owner choices and future upgrades.
 
 ## Outstanding
 Provisional debug application ID is `com.edenpractical.inventory`; it is not a final signing/release identity. License, release signing, final design, installation/distribution, business security model, on-device backup, and physical QA are not selected/verified. Android backup is disabled until an explicit recovery/export path exists; local app removal can lose data. Schema v1 has no migration yet; never ship destructive migrations. No publication authorized.
