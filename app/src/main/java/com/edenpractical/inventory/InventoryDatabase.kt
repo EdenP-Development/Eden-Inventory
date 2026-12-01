@@ -118,6 +118,47 @@ class InventoryDatabase(context: Context) : SQLiteOpenHelper(context, "eden_inve
         return writableDatabase.insertOrThrow("shopping_lists", null, ContentValues().apply { put("name", value) })
     }
 
+    /** Copy an existing list as a fresh trip; preserve descriptions/amounts, never completed state.
+     * Deliberately omit inventory links to avoid accidentally restocking the wrong item. */
+    fun copyShoppingList(sourceId: Long, newName: String): Long {
+        val value = newName.trim()
+        require(value.isNotEmpty() && value.length <= 100)
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val exists = db.rawQuery("SELECT 1 FROM shopping_lists WHERE id=?",
+                arrayOf(sourceId.toString())).use { it.moveToFirst() }
+            require(exists) { "Source list does not exist" }
+            val newId = db.insertOrThrow("shopping_lists", null, ContentValues().apply {
+                put("name", value)
+            })
+            db.execSQL(
+                "INSERT INTO shopping(list_id,name,checked,amount,item_id) " +
+                    "SELECT ?,name,0,amount,NULL FROM shopping WHERE list_id=? ORDER BY id",
+                arrayOf(newId, sourceId)
+            )
+            db.setTransactionSuccessful()
+            return newId
+        } finally { db.endTransaction() }
+    }
+
+    fun renameShoppingList(listId: Long, newName: String): Boolean {
+        val value = newName.trim()
+        require(value.isNotEmpty() && value.length <= 100)
+        return writableDatabase.update("shopping_lists",
+            ContentValues().apply { put("name", value) },
+            "id=?", arrayOf(listId.toString())) == 1
+    }
+
+    /** Edit a shopping entry without changing its inventory link or checked state. */
+    fun updateShoppingEntry(entryId: Long, listId: Long, newName: String, newAmount: Int): Boolean {
+        val value = newName.trim()
+        require(value.isNotEmpty() && value.length <= 100 && newAmount > 0)
+        return writableDatabase.update("shopping",
+            ContentValues().apply { put("name", value); put("amount", newAmount) },
+            "id=? AND list_id=?", arrayOf(entryId.toString(), listId.toString())) == 1
+    }
+
     fun shopping(listId: Long): List<ShoppingEntry> = readableDatabase.rawQuery(
         "SELECT id,list_id,name,checked,amount,item_id FROM shopping WHERE list_id=? ORDER BY checked ASC,id DESC",
         arrayOf(listId.toString())
