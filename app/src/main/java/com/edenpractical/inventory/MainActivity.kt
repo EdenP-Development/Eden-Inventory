@@ -17,6 +17,7 @@ class MainActivity : Activity() {
     private lateinit var store: InventoryDatabase
     private lateinit var page: LinearLayout
     private var activeInventoryId = 1L
+    private var activeShoppingListId = 1L
     private var tab = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -24,12 +25,14 @@ class MainActivity : Activity() {
         store = InventoryDatabase(this)
         activeInventoryId = savedInstanceState?.getLong("inventory") ?: store.inventories().first().id
         tab = savedInstanceState?.getInt("tab") ?: 0
+        activeShoppingListId = savedInstanceState?.getLong("shoppingList") ?: store.shoppingLists().first().id
         draw()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putLong("inventory", activeInventoryId)
         outState.putInt("tab", tab)
+        outState.putLong("shoppingList", activeShoppingListId)
         super.onSaveInstanceState(outState)
     }
 
@@ -180,11 +183,26 @@ class MainActivity : Activity() {
     }
 
     private fun drawShopping() {
-        page.addView(label("Shopping list", true))
-        page.addView(action("+ Add to list") { prompt("Add to shopping list", "What do you need?") {
-            store.addShopping(it); draw()
-        } })
-        val entries = store.shopping()
+        val lists = store.shoppingLists()
+        if (lists.none { it.id == activeShoppingListId }) activeShoppingListId = lists.first().id
+        val selected = lists.first { it.id == activeShoppingListId }
+        page.addView(row(label(selected.name, true), action("Switch") {
+            AlertDialog.Builder(this).setTitle("Choose shopping list")
+                .setItems(lists.map { it.name }.toTypedArray()) { _, index ->
+                    activeShoppingListId = lists[index].id; draw()
+                }
+                .setPositiveButton("New list") { _, _ ->
+                    prompt("Create shopping list", "List name") { name ->
+                        activeShoppingListId = store.addShoppingList(name); draw()
+                    }
+                }.setNegativeButton("Cancel", null).show()
+        }))
+        page.addView(action("+ Add to list") {
+            prompt("Add to " + selected.name, "What do you need?") {
+                store.addShopping(activeShoppingListId, it); draw()
+            }
+        })
+        val entries = store.shopping(activeShoppingListId)
         page.addView(label(if (entries.isEmpty()) "Your list is empty. Add milk, bread, or anything else." else
             "${entries.count { !it.checked }} still to get"))
         entries.forEach { entry ->
