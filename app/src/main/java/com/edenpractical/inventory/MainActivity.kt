@@ -1,0 +1,190 @@
+package com.edenpractical.inventory
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.os.Bundle
+import android.graphics.Typeface
+import android.view.Gravity
+import android.view.View
+import android.widget.Button
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
+
+class MainActivity : Activity() {
+    private lateinit var store: InventoryDatabase
+    private lateinit var page: LinearLayout
+    private var activeInventoryId = 1L
+    private var tab = 0
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        store = InventoryDatabase(this)
+        activeInventoryId = savedInstanceState?.getLong("inventory") ?: store.inventories().first().id
+        tab = savedInstanceState?.getInt("tab") ?: 0
+        draw()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putLong("inventory", activeInventoryId)
+        outState.putInt("tab", tab)
+        super.onSaveInstanceState(outState)
+    }
+
+    override fun onDestroy() {
+        store.close()
+        super.onDestroy()
+    }
+
+    private fun pad() = (16 * resources.displayMetrics.density).toInt()
+
+    private fun draw() {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad(), pad(), pad(), pad())
+            setBackgroundColor(0xFFF7F7F4.toInt())
+        }
+        val heading = TextView(this).apply {
+            text = "Eden Inventory"
+            textSize = 26f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(0xFF202826.toInt())
+        }
+        root.addView(heading)
+        root.addView(TextView(this).apply { text = "Your supplies, your way. Offline."; textSize = 14f })
+        val tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        listOf("Inventory", "Shopping").forEachIndexed { index, name ->
+            tabs.addView(Button(this).apply {
+                text = name
+                isEnabled = index != tab
+                setOnClickListener { tab = index; draw() }
+            }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        }
+        root.addView(tabs)
+        val scroll = ScrollView(this).apply { isFillViewport = true }
+        page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        scroll.addView(page)
+        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        setContentView(root)
+        if (tab == 0) drawInventory() else drawShopping()
+    }
+
+    private fun label(text: String, big: Boolean = false): TextView = TextView(this).apply {
+        this.text = text
+        textSize = if (big) 19f else 16f
+        setTextColor(0xFF202826.toInt())
+        setPadding(0, pad() / 2, 0, pad() / 2)
+        if (big) setTypeface(null, Typeface.BOLD)
+    }
+
+    private fun action(text: String, onClick: () -> Unit): Button = Button(this).apply {
+        this.text = text
+        setOnClickListener { onClick() }
+    }
+
+    private fun row(vararg views: View): LinearLayout = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        views.forEach { view ->
+            addView(view, if (view is TextView && view !is Button) {
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            } else LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        }
+    }
+
+    private fun drawInventory() {
+        val choices = store.inventories()
+        if (choices.none { it.id == activeInventoryId }) activeInventoryId = choices.first().id
+        val current = choices.first { it.id == activeInventoryId }
+        page.addView(row(label(current.name, true), action("Switch") {
+            val names = choices.map { it.name }.toTypedArray()
+            AlertDialog.Builder(this).setTitle("Choose inventory")
+                .setItems(names) { _, index -> activeInventoryId = choices[index].id; draw() }
+                .setPositiveButton("New inventory") { _, _ -> prompt("New inventory", "Inventory name") { name ->
+                    activeInventoryId = store.addInventory(name); draw()
+                } }.setNegativeButton("Cancel", null).show()
+        }))
+        page.addView(action("+ Add item") { promptItem() })
+        val items = store.items(activeInventoryId)
+        page.addView(label(if (items.isEmpty()) "No items yet. Add your first item." else "${items.size} tracked items"))
+        items.forEach { item ->
+            val status = if (item.quantity <= item.minimum) " · LOW" else ""
+            page.addView(row(
+                label("${item.name} · ${item.quantity} on hand$status"),
+                action("−") { store.adjustItem(item.id, -1); draw() },
+                action("+") { store.adjustItem(item.id, 1); draw() }
+            ))
+        }
+    }
+
+    private fun promptItem() {
+        val layout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad(), 0, pad(), 0)
+        }
+        val name = EditText(this).apply { hint = "Item name"; inputType = 1; isSingleLine = true }
+        val quantity = EditText(this).apply { hint = "Quantity (default 0)"; inputType = 2 }
+        val minimum = EditText(this).apply { hint = "Low stock at (default 0)"; inputType = 2 }
+        layout.addView(name); layout.addView(quantity); layout.addView(minimum)
+        val dialog = AlertDialog.Builder(this).setTitle("Add item").setView(layout)
+            .setNegativeButton("Cancel", null).setPositiveButton("Save", null).create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val q = quantity.text.toString().toIntOrNull() ?: if (quantity.text.isBlank()) 0 else -1
+                val min = minimum.text.toString().toIntOrNull() ?: if (minimum.text.isBlank()) 0 else -1
+                if (name.text.isBlank() || q < 0 || min < 0) {
+                    Toast.makeText(this, "Enter a name and valid nonnegative quantities.", Toast.LENGTH_SHORT).show()
+                } else try {
+                    store.addItem(activeInventoryId, name.text.toString(), q, min)
+                    dialog.dismiss(); draw()
+                } catch (e: Exception) {
+                    Toast.makeText(this, "Could not save item.", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+        dialog.show()
+    }
+
+    private fun drawShopping() {
+        page.addView(label("Shopping list", true))
+        page.addView(action("+ Add to list") { prompt("Add to shopping list", "What do you need?") {
+            store.addShopping(it); draw()
+        } })
+        val entries = store.shopping()
+        page.addView(label(if (entries.isEmpty()) "Your list is empty. Add milk, bread, or anything else." else
+            "${entries.count { !it.checked }} still to get"))
+        entries.forEach { entry ->
+            page.addView(row(
+                label((if (entry.checked) "✓ " else "○ ") + entry.name),
+                action(if (entry.checked) "Undo" else "Got it") {
+                    store.setShoppingChecked(entry.id, !entry.checked); draw()
+                },
+                action("×") {
+                    AlertDialog.Builder(this).setTitle("Remove ${entry.name}?")
+                        .setPositiveButton("Remove") { _, _ -> store.deleteShopping(entry.id); draw() }
+                        .setNegativeButton("Cancel", null).show()
+                }
+            ))
+        }
+    }
+
+    private fun prompt(title: String, hint: String, save: (String) -> Unit) {
+        val input = EditText(this).apply { this.hint = hint; isSingleLine = true; setPadding(pad(), pad(), pad(), pad()) }
+        val dialog = AlertDialog.Builder(this).setTitle(title).setView(input)
+            .setNegativeButton("Cancel", null).setPositiveButton("Save", null).create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                if (input.text.isBlank()) {
+                    Toast.makeText(this, "Enter a name first.", Toast.LENGTH_SHORT).show()
+                } else try {
+                    save(input.text.toString()); dialog.dismiss()
+                } catch (e: Exception) {
+                    Toast.makeText(this, "Could not save. Check the name and try again.", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+        dialog.show()
+    }
+}
