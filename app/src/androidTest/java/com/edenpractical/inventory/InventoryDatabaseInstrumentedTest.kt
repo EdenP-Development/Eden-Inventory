@@ -98,4 +98,34 @@ class InventoryDatabaseInstrumentedTest {
             assertEquals(5, db.items(1).single().quantity)
         }
     }
+    @Test fun rejectedRestockLeavesBothStockAndLinkUnchanged() {
+        InventoryDatabase(context).use { db ->
+            val inventoryId = db.inventories().single().id
+            db.addItem(inventoryId, "Bolts", Int.MAX_VALUE, 1)
+            val itemId = db.items(inventoryId).single().id
+            val listId = db.shoppingLists().single().id
+            db.addShopping(listId, "Bolts", 2, itemId)
+            val entryId = db.shopping(listId).single().id
+            db.setShoppingChecked(entryId, true)
+            assertFalse(db.confirmRestock(entryId, listId))
+            assertEquals(Int.MAX_VALUE, db.items(inventoryId).single().quantity)
+            assertEquals(itemId, db.shopping(listId).single().itemId)
+        }
+    }
+
+    @Test fun deletingLinkedStockDoesNotDeleteShoppingEntry() {
+        InventoryDatabase(context).use { db ->
+            val inventoryId = db.inventories().single().id
+            db.addItem(inventoryId, "Screws", 20, 5)
+            val itemId = db.items(inventoryId).single().id
+            val listId = db.shoppingLists().single().id
+            db.addShopping(listId, "Screws", 8, itemId)
+            assertTrue(db.deleteItem(itemId, inventoryId))
+            val entry = db.shopping(listId).single()
+            assertEquals("Screws", entry.name)
+            assertEquals(8, entry.amount)
+            assertNull(entry.itemId)
+        }
+    }
+
 }
