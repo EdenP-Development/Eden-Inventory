@@ -202,9 +202,20 @@ class MainActivity : Activity() {
                     }
                 }.setNegativeButton("Cancel", null).show()
         }))
-        page.addView(action("+ Add to list") {
-            prompt("Add to " + selected.name, "What do you need?") {
-                store.addShopping(activeShoppingListId, it); draw()
+        page.addView(action("+ Add to list") { promptShoppingEntry() })
+        page.addView(action("Add stock item to list") {
+            val all = store.inventories().flatMap { inv ->
+                store.items(inv.id).map { item -> inv.name to item }
+            }
+            if (all.isEmpty()) {
+                Toast.makeText(this, "Add an inventory item first.", Toast.LENGTH_SHORT).show()
+            } else {
+                val labels = all.map { (inventory, item) -> "$inventory · ${item.name}" }.toTypedArray()
+                AlertDialog.Builder(this).setTitle("Select stock item")
+                    .setItems(labels) { _, index ->
+                        val selectedItem = all[index].second
+                        promptShoppingEntry(selectedItem)
+                    }.setNegativeButton("Cancel", null).show()
             }
         })
         val entries = store.shopping(activeShoppingListId)
@@ -215,7 +226,7 @@ class MainActivity : Activity() {
                 orientation = LinearLayout.VERTICAL
                 setPadding(0, pad() / 2, 0, pad() / 2)
             }
-            entryCard.addView(label((if (entry.checked) "✓ " else "○ ") + entry.name))
+            entryCard.addView(label((if (entry.checked) "✓ " else "○ ") + entry.name + " × " + entry.amount))
             entryCard.addView(row(
                 action(if (entry.checked) "Undo" else "Got it") {
                     store.setShoppingChecked(entry.id, !entry.checked); draw()
@@ -226,8 +237,55 @@ class MainActivity : Activity() {
                         .setNegativeButton("Cancel", null).show()
                 }
             ))
+            if (entry.itemId != null && entry.checked) {
+                entryCard.addView(action("Restock inventory") {
+                    AlertDialog.Builder(this).setTitle("Add ${entry.amount} to stock?")
+                        .setMessage("This updates the linked inventory item once. Unchecking alone never changes stock.")
+                        .setPositiveButton("Confirm") { _, _ ->
+                            if (store.confirmRestock(entry.id, activeShoppingListId)) draw()
+                            else Toast.makeText(this, "Unable to restock. Check the item and quantity.", Toast.LENGTH_SHORT).show()
+                        }.setNegativeButton("Cancel", null).show()
+                })
+            }
             page.addView(entryCard)
         }
+    }
+
+    private fun promptShoppingEntry(linked: StockItem? = null) {
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad(), 0, pad(), 0)
+        }
+        val name = EditText(this).apply {
+            hint = "What do you need?"
+            isSingleLine = true
+            setText(linked?.name ?: "")
+        }
+        val amount = EditText(this).apply {
+            hint = "Amount (default 1)"
+            inputType = 2
+            setText("1")
+        }
+        container.addView(name)
+        container.addView(amount)
+        val dialog = AlertDialog.Builder(this).setTitle("Add to shopping list")
+            .setView(container).setNegativeButton("Cancel", null)
+            .setPositiveButton("Add", null).create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val count = amount.text.toString().toIntOrNull()
+                val title = name.text.toString().trim()
+                if (title.isEmpty() || title.length > 100 || count == null || count <= 0) {
+                    Toast.makeText(this, "Enter a name and positive whole-number amount.", Toast.LENGTH_SHORT).show()
+                } else try {
+                    store.addShopping(activeShoppingListId, title, count, linked?.id)
+                    dialog.dismiss(); draw()
+                } catch (e: Exception) {
+                    Toast.makeText(this, "Could not add this entry.", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+        dialog.show()
     }
 
     private fun prompt(title: String, hint: String, save: (String) -> Unit) {
