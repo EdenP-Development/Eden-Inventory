@@ -1,0 +1,67 @@
+# Eden Inventory — App Bible
+Version: 0.1 draft | 2026-12-01 | Product identity and design rules, revisable
+
+## Identity
+**Product:** Eden Inventory
+**Family:** Eden Practical Solutions (EPS)
+**Promise:** Organize what you have and what you need, without making inventory management another job.
+**Tone:** Clear, practical, dependable, approachable. No artificial enterprise language or grocery-only branding.
+**Not:** A mandatory cloud platform, full enterprise ERP, automatic stock detector, budgeting/banking app or meal-plan-only service.
+
+## Foundational design principles
+1. **Do the job first:** create a list or item immediately; advanced setup optional.
+2. **One foundation, many uses:** household and business are contextual templates, not separate applications or siloed schemas.
+3. **Progressive disclosure:** expose additional fields and tools only when useful; avoid intimidating pages.
+4. **Local-first ownership:** no mandatory account or internet for core personal tasks; provide understandable recovery/export.
+5. **No fictional certainty:** manual stock may be stale; show unknown or estimated clearly.
+6. **Explicit actions:** checking a purchase or viewing a recipe never secretly changes stock.
+7. **Reliability beats decoration:** accessibility, save preservation, understandable math and responsive screens are essential.
+8. **Modular for actual reuse:** use tested Eden toolkit patterns proportionately; don't force identical app UIs.
+
+## Information architecture
+- **Home:** lightweight attention/shortcuts; don't require it for quick entry.
+- **Inventory:** multiple named inventories, categories/locations, items, count and thresholds.
+- **Shopping:** independent quick entries, later multiple lists/templates, procurement semantics according to workspace.
+- **Plans (future visible feature):** generic required-material plan, displayed as Recipe, Build, Kit or Plan according to workspace.
+- **More/Settings:** optional analytics, import/export, personalization and advanced configurations. Avoid a settings maze.
+
+## Domain language and models (provisional)
+- **Workspace/Inventory:** user-named collection with optional template (Household, Business, Custom) and distinct locations/categories. Template can change.
+- **Item:** persistent ID, name, optional unit, counted stock, threshold, picture, preferred link, purchase cost, interval and tags. Never use name as identity.
+- **List:** persistent ID, name, entries with quantity/unit, checked state and optional linked item ID; free-text first-class.
+- **Plan:** persistent ID, name, output/servings/quantity, required materials (item ID, quantity/unit), optional steps and alternatives.
+- **Assessment:** Ready / Almost / Needs supplies / Unknown, plus exact shortages and maximum possible complete outputs only when data validates.
+- **Transaction (later):** explicit restock/use/purchase history with date and quantities, to support undo, actual costs and audits.
+- Keep money types and unit conversions precise; don't mix a pack with an individual item or board feet with inches by guessing.
+
+## Template behavior
+- **Household:** pantry, essentials, garage; labels Shopping, Recipes, Meal Prep.
+- **Business:** supplies, equipment, materials; labels Purchase List, Build/Kit, Stock.
+- **Custom:** minimal categories and user-chosen labels.
+Templates populate suggestions or defaults; the same user can have multiple templates, and switching doesn't delete or rewrite data.
+
+## Visual and interaction identity
+- Follow EPS attribution and approved branding when it applies; do not assume an app icon/logo already exists.
+- Readable light/dark contrast, large touch targets, minimal forced scrolling, clear navigation, visual feedback and reduced-motion respect.
+- Green/yellow/red may supplement plan readiness but **labels and shortages are mandatory**; Unknown is a fourth explicit status.
+- Friendly empty states and optional examples; no mandatory tutorials, noisy animations or deceptive notifications.
+- No pressure to track every household item or business object.
+
+## User safety and data requirements
+- Validate and bound names, numeric amounts, unit combinations and imports.
+- Stable identifiers, versioned schema, defined migrations, non-destructive upgrades, backup + restore and user-directed export before a trustworthy beta.
+- Scope media permissions; never fetch or upload without explicit design and consent.
+- Business use expands access, sync and confidentiality risk; a business feature is not 'secure' without threat modeling, tests and operations.
+- Avoid regulated health/patient data initially. Product-specific privacy, legal, licensing and release acceptance remain independent.
+
+## Features: current vs envisioned
+**Source committed (not build-verified):** native Android Activity, minimal local SQLite with inventories/items/single shopping list, stock adjustment/low flag, basic plan availability engine and unit tests.
+**Early targets:** valid build/tests and mobile QA; reliable inventory editing; multiple named shopping lists, linkage and explicit restock; plans available in UI, correct units.
+**Later candidates:** reusable lists, weekly/two-week meal prep, recurrences, purchase history and estimates, photos, QR/barcodes, controlled sharing, reports and business roles.
+
+## Decision ledger
+- **Agreed direction:** cross-domain inventory, templates that don't constrain, shopping independent from catalog, local-first, configurable optional complexity.
+- **Provisional:** Android-first implementation; selected debug package; SQLiteOpenHelper vs Room; navigation styling; exact unit system; Plan status classification rules; monetization.
+- **Not authorized/verified:** publication, signing, business security claims, HIPAA support, cross-device sync, release APK or completed quality gates.
+
+This document stays concise. Use the CONOPS for actual scenarios, Roadmap for order and verification, and product handoff for current reality.
