@@ -114,12 +114,17 @@ class MainActivity : Activity() {
         page.addView(label(if (items.isEmpty()) "No items yet. Add your first item." else "${items.size} tracked items"))
         items.forEach { item ->
             val status = if (QuantityRules.isLow(item.quantity, item.minimum)) " · LOW" else ""
-            page.addView(row(
-                label("${item.name} · ${item.quantity} on hand$status"),
-                action("−") { adjust(item.id, -1) },
-                action("+") { adjust(item.id, 1) },
-                action("Edit") { promptItem(item) }
-            ))
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(0, pad() / 2, 0, pad() / 2)
+            }
+            card.addView(label("${item.name} · ${item.quantity} on hand$status"))
+            val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            controls.addView(action("−") { adjust(item.id, -1) })
+            controls.addView(action("+") { adjust(item.id, 1) })
+            controls.addView(action("Edit") { promptItem(item) })
+            card.addView(controls)
+            page.addView(card)
         }
     }
 
@@ -206,17 +211,22 @@ class MainActivity : Activity() {
         page.addView(label(if (entries.isEmpty()) "Your list is empty. Add milk, bread, or anything else." else
             "${entries.count { !it.checked }} still to get"))
         entries.forEach { entry ->
-            page.addView(row(
-                label((if (entry.checked) "✓ " else "○ ") + entry.name),
+            val entryCard = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(0, pad() / 2, 0, pad() / 2)
+            }
+            entryCard.addView(label((if (entry.checked) "✓ " else "○ ") + entry.name))
+            entryCard.addView(row(
                 action(if (entry.checked) "Undo" else "Got it") {
                     store.setShoppingChecked(entry.id, !entry.checked); draw()
                 },
-                action("×") {
+                action("Remove") {
                     AlertDialog.Builder(this).setTitle("Remove ${entry.name}?")
                         .setPositiveButton("Remove") { _, _ -> store.deleteShopping(entry.id); draw() }
                         .setNegativeButton("Cancel", null).show()
                 }
             ))
+            page.addView(entryCard)
         }
     }
 
