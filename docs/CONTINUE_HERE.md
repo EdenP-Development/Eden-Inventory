@@ -2,7 +2,7 @@
 Updated: 2026-12-01
 
 ## Status
-Repository ownership verified at `EdenP-Development/Eden-Inventory` (public, main). Planning documents only; no app implementation, build, CI acceptance or release claimed. Do not infer a completed Android toolchain or chosen license.
+Repository ownership verified at `EdenP-Development/Eden-Inventory` (public, main). INV-01 implementation source committed directly on main: Android Gradle scaffold; native Activity for switching/creating inventories, adding items, adjusting quantities, low-stock indicators, independently adding/checking/removing shopping entries; SQLite schema v1 with foreign keys and no drop-on-upgrade; generic plan availability calculator and seven JUnit tests; push/PR GitHub Actions build + test workflow. No successful Gradle build, emulator, physical-device QA, backup/restore, plan UI, or release established yet. No APK delivered. Do not infer a completed Android toolchain or chosen license.
 
 ## Owner direction
 Build practical, easy-to-understand software. Household and business uses share a configurable engine without forcing grocery-centric language. Multiple inventories; shopping lists usable independently; optional generic Plans for recipes, builds, kits; color + label readiness indicators; local-first and no mandatory account. Keep effort proportional and do not make maintaining inventory a second job.
@@ -14,7 +14,7 @@ Build practical, easy-to-understand software. Household and business uses share 
 - [Hub reusable toolkit](https://github.com/EdenP-Development/Eden-Development-Standards/blob/main/DEVELOPMENT_TOOLKIT.md)
 
 ## Next execution
-Confirm Android-first architecture, local persistence and tested core data model; then implement a small useful vertical slice. Do not copy web starter directly as production Android storage. Define durable IDs and units carefully, especially for recipes vs woodworking material requirements. Preserve owner choices and future upgrades.
+First inspect GitHub Actions results and repair any build/test failure. Verify UI on emulator, including small-screen scrolling, rotation, item increments/decrements, and offline persistence. Then add named shopping lists, editing and item-to-list links, followed by plan UI. Establish migration tests and user-exportable backup before upgrades or personal-data reliance. SQLiteOpenHelper is a minimal starting implementation; reassess Room when schema/queries grow. Do not copy the web starter as production Android storage. Preserve owner choices and future upgrades.
 
 ## Outstanding
-App ID/package, license, signing, final design, installation/distribution, business security model and physical QA are not selected/verified. No publication authorized.
+Provisional debug application ID is `com.edenpractical.inventory`; it is not a final signing/release identity. License, release signing, final design, installation/distribution, business security model, on-device backup, and physical QA are not selected/verified. Android backup is disabled until an explicit recovery/export path exists; local app removal can lose data. Schema v1 has no migration yet; never ship destructive migrations. No publication authorized.
