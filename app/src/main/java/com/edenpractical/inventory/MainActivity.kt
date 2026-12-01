@@ -202,6 +202,20 @@ class MainActivity : Activity() {
                     }
                 }.setNegativeButton("Cancel", null).show()
         }))
+        page.addView(row(
+            action("Reuse list") {
+                prompt("Name for new list", selected.name + " — New") { name ->
+                    activeShoppingListId = store.copyShoppingList(selected.id, name)
+                    draw()
+                }
+            },
+            action("Rename") {
+                prompt("Rename list", selected.name) { name ->
+                    if (store.renameShoppingList(selected.id, name)) draw()
+                    else Toast.makeText(this, "List not found.", Toast.LENGTH_SHORT).show()
+                }
+            }
+        ))
         page.addView(action("+ Add to list") { promptShoppingEntry() })
         page.addView(action("Add stock item to list") {
             val all = store.inventories().flatMap { inv ->
@@ -227,6 +241,7 @@ class MainActivity : Activity() {
                 setPadding(0, pad() / 2, 0, pad() / 2)
             }
             entryCard.addView(label((if (entry.checked) "✓ " else "○ ") + entry.name + " × " + entry.amount))
+            entryCard.addView(action("Edit item") { promptShoppingEntryEdit(entry) })
             entryCard.addView(row(
                 action(if (entry.checked) "Undo" else "Got it") {
                     store.setShoppingChecked(entry.id, !entry.checked); draw()
@@ -249,6 +264,39 @@ class MainActivity : Activity() {
             }
             page.addView(entryCard)
         }
+    }
+
+    private fun promptShoppingEntryEdit(entry: ShoppingEntry) {
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad(), 0, pad(), 0)
+        }
+        val name = EditText(this).apply {
+            hint = "Item name"; isSingleLine = true; setText(entry.name)
+        }
+        val amount = EditText(this).apply {
+            hint = "Amount"; inputType = 2; setText(entry.amount.toString())
+        }
+        container.addView(name); container.addView(amount)
+        val dialog = AlertDialog.Builder(this).setTitle("Edit shopping item")
+            .setView(container).setNegativeButton("Cancel", null)
+            .setPositiveButton("Save", null).create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val title = name.text.toString().trim()
+                val count = amount.text.toString().toIntOrNull()
+                if (title.isEmpty() || title.length > 100 || count == null || count <= 0) {
+                    Toast.makeText(this, "Enter a name and positive whole-number amount.", Toast.LENGTH_SHORT).show()
+                } else try {
+                    if (store.updateShoppingEntry(entry.id, entry.listId, title, count)) {
+                        dialog.dismiss(); draw()
+                    } else Toast.makeText(this, "Item no longer exists.", Toast.LENGTH_SHORT).show()
+                } catch (e: Exception) {
+                    Toast.makeText(this, "Could not update item.", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+        dialog.show()
     }
 
     private fun promptShoppingEntry(linked: StockItem? = null) {
