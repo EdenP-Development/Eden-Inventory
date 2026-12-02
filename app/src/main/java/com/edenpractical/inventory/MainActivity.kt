@@ -23,6 +23,7 @@ class MainActivity : Activity() {
     private var activeShoppingListId = 1L
     private var tab = 0
     private val exportRequestCode = 601
+    private val importRequestCode = 602
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -48,7 +49,7 @@ class MainActivity : Activity() {
     private fun beginExport() {
         AlertDialog.Builder(this)
             .setTitle("Export a copy of your data?")
-            .setMessage("The JSON file includes inventory and shopping entries in readable, unencrypted text. Choose a safe destination. Export is available; restoring this file is not supported yet.")
+            .setMessage("The JSON file includes inventory and shopping entries in readable, unencrypted text. Choose a safe destination. Export is available; restoring this file requires using the separate Restore option and replacing current data.")
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Choose location") { _, _ ->
                 val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
@@ -63,7 +64,12 @@ class MainActivity : Activity() {
     @Deprecated("Uses the standard Android document picker for the provisional export UI.")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != exportRequestCode || resultCode != RESULT_OK) return
+        if (resultCode != RESULT_OK) return
+        if (requestCode == importRequestCode) {
+            data?.data?.let { readRestorePreview(it) }
+            return
+        }
+        if (requestCode != exportRequestCode) return
         val destination: Uri = data?.data ?: return
         try {
             val snapshot = InventoryExport.create(store.readableDatabase)
@@ -73,6 +79,58 @@ class MainActivity : Activity() {
             Toast.makeText(this, "Export saved. Keep the file somewhere safe.", Toast.LENGTH_LONG).show()
         } catch (e: Exception) {
             Toast.makeText(this, "Export failed. Do not rely on this file.", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun beginRestore() {
+        AlertDialog.Builder(this)
+            .setTitle("Restore saved data?")
+            .setMessage("Choose an Eden Inventory JSON export. After validation you can confirm replacement of ALL current inventories and shopping lists. This cannot be undone. Export your current data first.")
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Choose file") { _, _ ->
+                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "application/json"
+                }
+                startActivityForResult(intent, importRequestCode)
+            }.show()
+    }
+
+    private fun readRestorePreview(uri: Uri) {
+        try {
+            val text = contentResolver.openInputStream(uri)?.use { stream ->
+                // Bound input BEFORE decoding; an arbitrary document provider may return large files.
+                val bytes = java.io.ByteArrayOutputStream()
+                val chunk = ByteArray(8192)
+                while (true) {
+                    val read = stream.read(chunk)
+                    if (read < 0) break
+                    bytes.write(chunk, 0, read)
+                    require(bytes.size() <= InventoryRestore.MAX_CHARS) { "File too large" }
+                }
+                val decoder = Charsets.UTF_8.newDecoder()
+                    .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
+                decoder.decode(java.nio.ByteBuffer.wrap(bytes.toByteArray())).toString()
+            } ?: throw IllegalStateException("Unable to open file")
+            val preview = InventoryRestore.preview(text)
+            AlertDialog.Builder(this)
+                .setTitle("Replace current data?")
+                .setMessage("Validated export contains ${preview.inventories} inventories, ${preview.items} items, ${preview.lists} shopping lists and ${preview.entries} shopping entries. ALL current app data will be replaced. Existing inventory links and quantities will change. This cannot be undone.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Replace everything") { _, _ ->
+                    try {
+                        InventoryRestore.restore(store.writableDatabase, text)
+                        activeInventoryId = store.inventories().first().id
+                        activeShoppingListId = store.shoppingLists().first().id
+                        draw()
+                        Toast.makeText(this, "Restore completed.", Toast.LENGTH_LONG).show()
+                    } catch (e: Exception) {
+                        Toast.makeText(this, "Restore failed; no replacement was committed.", Toast.LENGTH_LONG).show()
+                    }
+                }.show()
+        } catch (e: Exception) {
+            Toast.makeText(this, "Invalid or unsupported backup file. No data changed.", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -92,7 +150,10 @@ class MainActivity : Activity() {
         }
         root.addView(heading)
         root.addView(TextView(this).apply { text = "Your supplies, your way. Offline."; textSize = 14f })
-        root.addView(action("Export local data") { beginExport() })
+        root.addView(row(
+            action("Export data") { beginExport() },
+            action("Restore data") { beginRestore() }
+        ))
         val tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         listOf("Inventory", "Shopping").forEachIndexed { index, name ->
             tabs.addView(Button(this).apply {
