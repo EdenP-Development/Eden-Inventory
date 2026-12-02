@@ -16,6 +16,11 @@ Build practical, easy-to-understand software. Household and business uses share 
 - [Hub project starter](https://github.com/EdenP-Development/Eden-Development-Standards/blob/main/templates/NEW_PROJECT_STARTER.md)
 - [Hub reusable toolkit](https://github.com/EdenP-Development/Eden-Development-Standards/blob/main/DEVELOPMENT_TOOLKIT.md)
 
+## Emulator CI root cause — 2026-12-02
+- GitHub run `46856407434`: `verify` job **passed**, produced debug APK artifact `15591861140`. `instrumented` job **failed before any tests ran**: Ubuntu 26.04 runner reported no hardware acceleration; emulator `emulator-5554` never appeared and runner timed out waiting for boot. Not an app assertion failure.
+- On `verify/android-build-gate`, switched only the emulator job to `macos-15-intel` to run x86_64 Android emulator with host acceleration. The build/unit job remains on Linux. macOS hosted job consumes more runner minutes; reevaluate after tests and avoid idle retries.
+- New emulator job still needs confirmation. Do not merge PR #1 or say Android instrumented tests passed until actual job results are inspected. Debug APK is internal test-only.
+
 ## Verified Android build breakthrough — 2026-12-02
 - **Actual GitHub Actions evidence:** PR #1 run `46856407434`, commit `ac2f339`. Job `verify` **SUCCEEDED**: Kotlin/Android build `:app:assembleDebug`, Android instrumentation APK compilation `:app:assembleDebugAndroidTest`, JVM tests `:app:testDebugUnitTest`, migration SQL and reusable-list SQL checks all finished successfully.
 - First confirmed debug APK workflow artifact: `eden-inventory-debug-apk` (artifact ID `15591861140`, SHA-256 archive digest `bfca3be7c2690a343db1861190853692f9efabc732cf745a15cfbbc208b4e716`), retained until approximately 2026-12-16. Obtain through [Actions run](https://github.com/EdenP-Development/Eden-Inventory/actions/runs/46856407434); no sandbox/downloaded APK verified in this conversation.
