@@ -239,4 +239,20 @@ class InventoryDatabaseInstrumentedTest {
         }
     }
 
+    @Test fun overlyLongWhitespacePaddedNameIsRejectedWithoutDataLoss() {
+        InventoryDatabase(context).use { db ->
+            val inventoryId = db.inventories().single().id
+            db.addItem(inventoryId, "Keep me", 4, 1)
+            val original = InventoryExport.create(db.readableDatabase)
+            val modified = org.json.JSONObject(original)
+            modified.getJSONArray("inventories").getJSONObject(0)
+                .put("name", " ".repeat(150) + "Home")
+            try {
+                InventoryRestore.restore(db.writableDatabase, modified.toString())
+                fail("Name over 100 characters must be rejected")
+            } catch (_: IllegalArgumentException) { }
+            assertEquals(original, InventoryExport.create(db.readableDatabase))
+        }
+    }
+
 }

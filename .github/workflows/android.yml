@@ -3,6 +3,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -14,7 +15,6 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v3
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
@@ -22,8 +22,29 @@ jobs:
         run: python3 scripts/verify_shopping_migration.py
       - name: Verify reusable shopping-list SQL
         run: python3 scripts/verify_list_reuse.py
+      - name: Show installed Gradle and Android tools
+        run: |
+          gradle --version
+          echo "ANDROID_HOME=${ANDROID_HOME:-unset}"
+          if command -v sdkmanager >/dev/null 2>&1; then
+            sdkmanager --list_installed
+          elif [ -x "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" ]; then
+            "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --list_installed
+          else
+            echo "sdkmanager not on PATH; continuing to Gradle build"
+          fi
       - name: Build and unit test
         run: gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest
+      - name: Retain Gradle test diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eden-inventory-gradle-test-reports
+          path: |
+            app/build/reports/tests/
+            app/build/test-results/
+          if-no-files-found: ignore
+          retention-days: 14
       - name: Retain debug APK for internal testing
         uses: actions/upload-artifact@v4
         with:
@@ -35,7 +56,8 @@ jobs:
   instrumented:
     name: Android emulator database checks
     needs: verify
-    runs-on: ubuntu-latest
+    # Hosted Linux runner lacks /dev/kvm and emulator never booted in run 46856407434.
+    runs-on: macos-15-intel
     permissions:
       contents: read
     timeout-minutes: 35
@@ -45,7 +67,6 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v3
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'

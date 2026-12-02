@@ -16,6 +16,30 @@ Build practical, easy-to-understand software. Household and business uses share 
 - [Hub project starter](https://github.com/EdenP-Development/Eden-Development-Standards/blob/main/templates/NEW_PROJECT_STARTER.md)
 - [Hub reusable toolkit](https://github.com/EdenP-Development/Eden-Development-Standards/blob/main/DEVELOPMENT_TOOLKIT.md)
 
+## Emulator CI root cause — 2026-12-02
+- GitHub run `46856407434`: `verify` job **passed**, produced debug APK artifact `15591861140`. `instrumented` job **failed before any tests ran**: Ubuntu 26.04 runner reported no hardware acceleration; emulator `emulator-5554` never appeared and runner timed out waiting for boot. Not an app assertion failure.
+- On `verify/android-build-gate`, switched only the emulator job to `macos-15-intel` to run x86_64 Android emulator with host acceleration. The build/unit job remains on Linux. macOS hosted job consumes more runner minutes; reevaluate after tests and avoid idle retries.
+- New emulator job still needs confirmation. Do not merge PR #1 or say Android instrumented tests passed until actual job results are inspected. Debug APK is internal test-only.
+
+## Verified Android build breakthrough — 2026-12-02
+- **Actual GitHub Actions evidence:** PR #1 run `46856407434`, commit `ac2f339`. Job `verify` **SUCCEEDED**: Kotlin/Android build `:app:assembleDebug`, Android instrumentation APK compilation `:app:assembleDebugAndroidTest`, JVM tests `:app:testDebugUnitTest`, migration SQL and reusable-list SQL checks all finished successfully.
+- First confirmed debug APK workflow artifact: `eden-inventory-debug-apk` (artifact ID `15591861140`, SHA-256 archive digest `bfca3be7c2690a343db1861190853692f9efabc732cf745a15cfbbc208b4e716`), retained until approximately 2026-12-16. Obtain through [Actions run](https://github.com/EdenP-Development/Eden-Inventory/actions/runs/46856407434); no sandbox/downloaded APK verified in this conversation.
+- Prior actual failures and resolutions: run `46797593414` failed in deprecated SDK package installation by `setup-android@v3`; next run `46856283151` failed in optional diagnostic because `sdkmanager` wasn't on PATH. Removed SDK setup action and made diagnostic optional; the following build passed.
+- **Remaining checks:** as observed when recording, emulator job `instrumented` was still in progress; no connected Android database tests reported passing yet. Physical install, UI QA and file-picker export/restore remain unverified; PR remains OPEN/unmerged.
+- Verify latest PR-head CI after any new documentation commits rather than assuming a previous commit's success applies automatically.
+
+## PR #1 actual CI failure and fix — 2026-12-02
+- **Verified real failure:** PR commit `d3700f7` GitHub Actions run #66 (`46797593414`) failed in `android-actions/setup-android@v3` before Gradle started. Job log: sdkmanager attempted obsolete package `tools`; "Failed to find package 'tools'". Android emulator job was skipped. This was CI setup, not a proven app build failure.
+- Removed `android-actions/setup-android@v3` from both jobs on `verify/android-build-gate` so GitHub Ubuntu runner's installed Android SDK can be used. Follow-up run status not yet confirmed. Inspect next job before claiming compilation/tests pass.
+- PR #1 is still open and unmerged. No verified debug APK yet.
+
+## PR verification checkpoint — 2026-12-01 evening
+- Opened [PR #1](https://github.com/EdenP-Development/Eden-Inventory/pull/1) on branch `verify/android-build-gate` instead of committing verification changes directly to main. This provides a pull-request-triggered CI path and preserves reviewability.
+- Workflow PR changes: manual `workflow_dispatch`, report installed Gradle/Android SDK information, and retain Gradle unit-test diagnostics even on failure.
+- Found and fixed a JSON restore validation edge case: before this PR, a string with over 100 characters but short trimmed content could pass the length rule; restore now validates full stored length. Added an Android regression test asserting rejection and unchanged existing data.
+- Queried connector pull-request workflow runs for both early and latest PR commits; **no run records were returned**. This is not a pass or a failure determination. No APK, emulator test or Android build result verified.
+- PR remains OPEN/unmerged. Do not report PR source changes as merged into `main`; verify CI, inspect logs if available, then merge after checking. If GitHub Actions are paused/exhausted, keep source reviewable and use TUBER's local Android tooling as the fallback.
+
 ## Independent verification checkpoint — 2026-12-01
 - Confirmed latest `main` source remains the existing inventory/shopping/export/restore implementation; no APK or successful Android build was retrieved. Public GitHub Actions page/API inaccessible from this environment, and connector commit status does not expose workflow job results.
 - **Local Kotlin check PASS:** compiled production-equivalent `PlanAvailability.kt` and `QuantityRules.kt` with the Kotlin command-line compiler; seven smoke assertions passed (increase, underflow, overflow, low-stock, complete meals, unknown stock, repeated requirements). A reproducible `scripts/verify_core_kotlin.sh` was added to compile the repository's actual source files; checked-in script execution in CI remains unverified.
