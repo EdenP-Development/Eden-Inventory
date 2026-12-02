@@ -16,6 +16,13 @@ Build practical, easy-to-understand software. Household and business uses share 
 - [Hub project starter](https://github.com/EdenP-Development/Eden-Development-Standards/blob/main/templates/NEW_PROJECT_STARTER.md)
 - [Hub reusable toolkit](https://github.com/EdenP-Development/Eden-Development-Standards/blob/main/DEVELOPMENT_TOOLKIT.md)
 
+## PR verification checkpoint — 2026-12-01 evening
+- Opened [PR #1](https://github.com/EdenP-Development/Eden-Inventory/pull/1) on branch `verify/android-build-gate` instead of committing verification changes directly to main. This provides a pull-request-triggered CI path and preserves reviewability.
+- Workflow PR changes: manual `workflow_dispatch`, report installed Gradle/Android SDK information, and retain Gradle unit-test diagnostics even on failure.
+- Found and fixed a JSON restore validation edge case: before this PR, a string with over 100 characters but short trimmed content could pass the length rule; restore now validates full stored length. Added an Android regression test asserting rejection and unchanged existing data.
+- Queried connector pull-request workflow runs for both early and latest PR commits; **no run records were returned**. This is not a pass or a failure determination. No APK, emulator test or Android build result verified.
+- PR remains OPEN/unmerged. Do not report PR source changes as merged into `main`; verify CI, inspect logs if available, then merge after checking. If GitHub Actions are paused/exhausted, keep source reviewable and use TUBER's local Android tooling as the fallback.
+
 ## Independent verification checkpoint — 2026-12-01
 - Confirmed latest `main` source remains the existing inventory/shopping/export/restore implementation; no APK or successful Android build was retrieved. Public GitHub Actions page/API inaccessible from this environment, and connector commit status does not expose workflow job results.
 - **Local Kotlin check PASS:** compiled production-equivalent `PlanAvailability.kt` and `QuantityRules.kt` with the Kotlin command-line compiler; seven smoke assertions passed (increase, underflow, overflow, low-stock, complete meals, unknown stock, repeated requirements). A reproducible `scripts/verify_core_kotlin.sh` was added to compile the repository's actual source files; checked-in script execution in CI remains unverified.
