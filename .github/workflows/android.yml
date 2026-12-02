@@ -25,7 +25,14 @@ jobs:
       - name: Show installed Gradle and Android tools
         run: |
           gradle --version
-          sdkmanager --list_installed
+          echo "ANDROID_HOME=${ANDROID_HOME:-unset}"
+          if command -v sdkmanager >/dev/null 2>&1; then
+            sdkmanager --list_installed
+          elif [ -x "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" ]; then
+            "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --list_installed
+          else
+            echo "sdkmanager not on PATH; continuing to Gradle build"
+          fi
       - name: Build and unit test
         run: gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest
       - name: Retain Gradle test diagnostics
