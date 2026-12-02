@@ -17,4 +17,13 @@ Track supplies and quantities, make quick shopping lists, and eventually compare
 
 JSON export and replace-all restore are source-implemented with input validation and transactional rollback, but **not Android/device verified**. Do not rely on them as a proven recovery solution yet.
 
+## Developer checks
+
+- `python3 scripts/verify_shopping_migration.py` — SQL migration rehearsal (does not use Android SQLiteOpenHelper).
+- `python3 scripts/verify_list_reuse.py` — shopping-list copy isolation.
+- `bash scripts/verify_core_kotlin.sh` — compiles and exercises portable Kotlin stock/plan rules (requires Java + `kotlinc` on PATH).
+- Android build and instrumented tests: see [GitHub Actions](https://github.com/EdenP-Development/Eden-Inventory/actions), whose actual successful run is **not yet confirmed**.
+
+Passing portable checks is not an APK acceptance or release gate.
+
 Design direction: useful first, simple to operate, no mandatory account, and responsible local data handling. Business-grade security and shared multi-device inventory require separate engineering and acceptance.
