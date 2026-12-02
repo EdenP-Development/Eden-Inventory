@@ -4,7 +4,7 @@ An adaptable, local-first inventory and shopping-list application concept from E
 
 Track supplies and quantities, make quick shopping lists, and eventually compare saved **plans** (recipes, woodworking builds or supply kits) against what is on hand. One flexible foundation for household, workshop and small-business use, with optional templates rather than fixed editions.
 
-**Status:** INV-01 source foundation committed. Native Android UI and SQLite-backed inventory/named shopping list code are present, including quantities, linked restock, safe reusable copies and versioned migrations; successful build, emulator/phone verification, restorable backups and release readiness are **not yet confirmed**. Not a public release.
+**Status:** INV-01 source foundation committed. Native Android UI and SQLite-backed inventory/named shopping list code are present, including quantities, linked restock, safe reusable copies and versioned migrations; GitHub Actions Android build and emulator tests **passed**; physical-phone usability, manual backup/restore verification, and release readiness remain **unconfirmed**. Not a public release.
 
 - [Android foundation and test workflow](.github/workflows/android.yml)
 - [Concept of Operations (CONOPS)](docs/CONOPS.md)
@@ -15,7 +15,7 @@ Track supplies and quantities, make quick shopping lists, and eventually compare
 - [Eden Development Standards hub](https://github.com/EdenP-Development/Eden-Development-Standards)
 - [Original Inventory brainstorming and research](https://github.com/EdenP-Development/Eden-Development-Standards/blob/main/ideas/EDEN_INVENTORY_BRIEF.md)
 
-JSON export and replace-all restore are source-implemented with input validation and transactional rollback, but **not Android/device verified**. Do not rely on them as a proven recovery solution yet.
+JSON export and replace-all restore are source-implemented with input validation and transactional rollback, with automated Android emulator tests passing, but **not manually or physically device verified**. Do not rely on them as a proven recovery solution yet.
 
 ## Developer checks
 
