@@ -2,7 +2,7 @@
 Updated: 2026-12-01
 
 ## Status
-Repository ownership verified at `EdenP-Development/Eden-Inventory` (public, main). INV-01 implementation source committed directly on main: Android Gradle scaffold; native Activity for switching/creating inventories, adding items, adjusting quantities, low-stock indicators, independently adding/checking/removing shopping entries; SQLite schema currently v3 with versioned non-destructive migration paths and foreign keys; generic plan availability calculator and seven JUnit tests; push/PR GitHub Actions build + test workflow. No successful Gradle build, emulator, physical-device QA, verified backup/restore, plan UI, or release established yet. No APK delivered. Do not infer a completed Android toolchain or chosen license.
+Repository ownership verified at `EdenP-Development/Eden-Inventory` (public, main). INV-01 implementation source committed directly on main: Android Gradle scaffold; native Activity for switching/creating inventories, adding items, adjusting quantities, low-stock indicators, independently adding/checking/removing shopping entries; SQLite schema currently v3 with versioned non-destructive migration paths and foreign keys; generic plan availability calculator and seven JUnit tests; push/PR GitHub Actions build + test workflow. Gradle Android build and macOS emulator integration tests passed; physical-device QA, independent manual backup/restore checks, plan UI and release remain pending. No APK delivered. Do not infer a completed Android toolchain or chosen license.
 
 ## Owner direction
 Build practical, easy-to-understand software. Household and business uses share a configurable engine without forcing grocery-centric language. Multiple inventories; shopping lists usable independently; optional generic Plans for recipes, builds, kits; color + label readiness indicators; local-first and no mandatory account. Keep effort proportional and do not make maintaining inventory a second job.
@@ -15,6 +15,13 @@ Build practical, easy-to-understand software. Household and business uses share 
 - [Hub Inventory discovery brief](https://github.com/EdenP-Development/Eden-Development-Standards/blob/main/ideas/EDEN_INVENTORY_BRIEF.md)
 - [Hub project starter](https://github.com/EdenP-Development/Eden-Development-Standards/blob/main/templates/NEW_PROJECT_STARTER.md)
 - [Hub reusable toolkit](https://github.com/EdenP-Development/Eden-Development-Standards/blob/main/DEVELOPMENT_TOOLKIT.md)
+
+## PR #1 merged — verified Android baseline (2026-12-02)
+- **Merged PR #1 to `main`** with merge commit `56207cfae427e8130b7d9ac84b0223c1853c25f5`.
+- PR head `348218e` GitHub Actions run `46858698907`: **both jobs succeeded** — Android build/JVM + SQL checks and macOS Android emulator instrumentation. Prior successful run `46858647091` retained debug APK artifact `15593236384` and Android test reports `15593602282`.
+- This is the first verified full CI/emulator checkpoint. GitHub-hosted Android test passing does **not** prove usability or data safety on the owner's physical phone or Fire tablet. Still require manual first-use navigation, rotation, narrow UI, and document-picker export/restore test on disposable data.
+- All PR fixes and regression tests now live on main; future docs should not say PR #1 remains open or that no Android build has succeeded. Chronological entries below preserve earlier history.
+- Do not publish as Beta 1 yet. Next practical task: obtain/install internal debug APK, do a reproducible on-device smoke checklist, and capture screenshots/feedback before adding new features.
 
 ## Emulator CI root cause — 2026-12-02
 - GitHub run `46856407434`: `verify` job **passed**, produced debug APK artifact `15591861140`. `instrumented` job **failed before any tests ran**: Ubuntu 26.04 runner reported no hardware acceleration; emulator `emulator-5554` never appeared and runner timed out waiting for boot. Not an app assertion failure.
