@@ -15,4 +15,6 @@ Track supplies and quantities, make quick shopping lists, and eventually compare
 - [Eden Development Standards hub](https://github.com/EdenP-Development/Eden-Development-Standards)
 - [Original Inventory brainstorming and research](https://github.com/EdenP-Development/Eden-Development-Standards/blob/main/ideas/EDEN_INVENTORY_BRIEF.md)
 
-A preliminary local JSON export is source-implemented, but **import/restore is not available or verified**. Do not rely on it as a recovery solution yet.\n\nDesign direction: useful first, simple to operate, no mandatory account, and responsible local data handling. Business-grade security and shared multi-device inventory require separate engineering and acceptance.
+JSON export and replace-all restore are source-implemented with input validation and transactional rollback, but **not Android/device verified**. Do not rely on them as a proven recovery solution yet.
+
+Design direction: useful first, simple to operate, no mandatory account, and responsible local data handling. Business-grade security and shared multi-device inventory require separate engineering and acceptance.
