@@ -16,6 +16,11 @@ Build practical, easy-to-understand software. Household and business uses share 
 - [Hub project starter](https://github.com/EdenP-Development/Eden-Development-Standards/blob/main/templates/NEW_PROJECT_STARTER.md)
 - [Hub reusable toolkit](https://github.com/EdenP-Development/Eden-Development-Standards/blob/main/DEVELOPMENT_TOOLKIT.md)
 
+## PR #1 actual CI failure and fix — 2026-12-02
+- **Verified real failure:** PR commit `d3700f7` GitHub Actions run #66 (`46797593414`) failed in `android-actions/setup-android@v3` before Gradle started. Job log: sdkmanager attempted obsolete package `tools`; "Failed to find package 'tools'". Android emulator job was skipped. This was CI setup, not a proven app build failure.
+- Removed `android-actions/setup-android@v3` from both jobs on `verify/android-build-gate` so GitHub Ubuntu runner's installed Android SDK can be used. Follow-up run status not yet confirmed. Inspect next job before claiming compilation/tests pass.
+- PR #1 is still open and unmerged. No verified debug APK yet.
+
 ## PR verification checkpoint — 2026-12-01 evening
 - Opened [PR #1](https://github.com/EdenP-Development/Eden-Inventory/pull/1) on branch `verify/android-build-gate` instead of committing verification changes directly to main. This provides a pull-request-triggered CI path and preserves reviewability.
 - Workflow PR changes: manual `workflow_dispatch`, report installed Gradle/Android SDK information, and retain Gradle unit-test diagnostics even on failure.
