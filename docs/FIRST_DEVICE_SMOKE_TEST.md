@@ -1,0 +1,39 @@
+# Eden Inventory — First physical-device smoke test
+
+This is for **internal debug testing only**. The app is not a released beta. Use fake data. Do not store any irreplaceable inventory records during first device QA.
+
+## Build provenance
+- PR #1 verified and merged 2026-12-02.
+- Green macOS Android emulator + Android build run: https://github.com/EdenP-Development/Eden-Inventory/actions/runs/46858698907
+- Debug artifact from prior green run: https://github.com/EdenP-Development/Eden-Inventory/actions/runs/46858647091
+- Download `eden-inventory-debug-apk` from the **Artifacts** section of a green run; unzip and install the APK on a disposable test device.
+- Do not confuse this debug APK with a signed release build. If Android refuses installation, record the message and do not turn off protections to force it.
+
+## Test with invented data
+1. Launch with airplane mode on; verify initial **My Inventory** and **Shopping List** appear.
+2. Add `Milk` (quantity 2, minimum 1). Increment, decrement, edit, and check low-stock status at 1.
+3. Create a second inventory `Workshop` and add `Screws` (quantity 20, minimum 5); verify inventories stay separate.
+4. Add a free-text shopping entry `Bread` amount 2. Check/uncheck and remove it.
+5. Add stock item `Screws` to the shopping list, amount 3; mark checked. Confirm that stock remains 20 until **Restock inventory** is separately confirmed, then becomes 23. Confirm there is no second restock action.
+6. Create a named shopping list `Weekly Essentials`; add 2 entries. Reuse it with a new name and verify copied checkmarks reset, original remains unchanged, and amounts match.
+7. Rotate screen and test smaller/narrow screen widths and large text accessibility settings. Note clipped controls or unwanted scrolling.
+8. Force-close and relaunch while offline. Confirm stored inventory quantities, entries, and names persist (active tab/list selection may reset).
+
+## Export and restore (disposable records only)
+9. Choose **Export data**, select a safe local folder, and confirm a JSON file is written.
+10. Open the file in a text viewer and confirm it includes inventory and shopping names. It is **unencrypted**; do not share files containing real data.
+11. Add a temporary item and take note of the current data. Choose **Restore data**, select the exported JSON, check preview counts, and cancel first. Confirm cancellation did not change anything.
+12. Repeat restore and approve **Replace everything**. Confirm temporary changes disappear and exported entries/quantities return.
+13. Try a deliberately invalid JSON file (e.g. `{}`) and confirm restore refuses it without changing saved data.
+14. Relaunch and check the restored data again.
+
+## Record findings
+- Device model / Android version / screen size:
+- Build run and commit SHA:
+- Screenshots or description of unexpected layouts:
+- Any crashes, missing data, overflow, or confusing text:
+- Export/restore success and location of backup:
+- Offline restart and rotation success:
+- Outcome: **PASS / BLOCKED / FAIL** for each numbered scenario.
+
+**Stop conditions:** Any record loss, unconfirmed stock change, crash in restore, or inability to open export must block broader beta use. Do not upload a real-data backup file to an issue tracker.
