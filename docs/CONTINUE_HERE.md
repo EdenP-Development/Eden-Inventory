@@ -16,6 +16,13 @@ Build practical, easy-to-understand software. Household and business uses share 
 - [Hub project starter](https://github.com/EdenP-Development/Eden-Development-Standards/blob/main/templates/NEW_PROJECT_STARTER.md)
 - [Hub reusable toolkit](https://github.com/EdenP-Development/Eden-Development-Standards/blob/main/DEVELOPMENT_TOOLKIT.md)
 
+## Verified Android build breakthrough — 2026-12-02
+- **Actual GitHub Actions evidence:** PR #1 run `46856407434`, commit `ac2f339`. Job `verify` **SUCCEEDED**: Kotlin/Android build `:app:assembleDebug`, Android instrumentation APK compilation `:app:assembleDebugAndroidTest`, JVM tests `:app:testDebugUnitTest`, migration SQL and reusable-list SQL checks all finished successfully.
+- First confirmed debug APK workflow artifact: `eden-inventory-debug-apk` (artifact ID `15591861140`, SHA-256 archive digest `bfca3be7c2690a343db1861190853692f9efabc732cf745a15cfbbc208b4e716`), retained until approximately 2026-12-16. Obtain through [Actions run](https://github.com/EdenP-Development/Eden-Inventory/actions/runs/46856407434); no sandbox/downloaded APK verified in this conversation.
+- Prior actual failures and resolutions: run `46797593414` failed in deprecated SDK package installation by `setup-android@v3`; next run `46856283151` failed in optional diagnostic because `sdkmanager` wasn't on PATH. Removed SDK setup action and made diagnostic optional; the following build passed.
+- **Remaining checks:** as observed when recording, emulator job `instrumented` was still in progress; no connected Android database tests reported passing yet. Physical install, UI QA and file-picker export/restore remain unverified; PR remains OPEN/unmerged.
+- Verify latest PR-head CI after any new documentation commits rather than assuming a previous commit's success applies automatically.
+
 ## PR #1 actual CI failure and fix — 2026-12-02
 - **Verified real failure:** PR commit `d3700f7` GitHub Actions run #66 (`46797593414`) failed in `android-actions/setup-android@v3` before Gradle started. Job log: sdkmanager attempted obsolete package `tools`; "Failed to find package 'tools'". Android emulator job was skipped. This was CI setup, not a proven app build failure.
 - Removed `android-actions/setup-android@v3` from both jobs on `verify/android-build-gate` so GitHub Ubuntu runner's installed Android SDK can be used. Follow-up run status not yet confirmed. Inspect next job before claiming compilation/tests pass.
