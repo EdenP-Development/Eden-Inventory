@@ -16,6 +16,13 @@ Build practical, easy-to-understand software. Household and business uses share 
 - [Hub project starter](https://github.com/EdenP-Development/Eden-Development-Standards/blob/main/templates/NEW_PROJECT_STARTER.md)
 - [Hub reusable toolkit](https://github.com/EdenP-Development/Eden-Development-Standards/blob/main/DEVELOPMENT_TOOLKIT.md)
 
+## Independent verification checkpoint — 2026-12-01
+- Confirmed latest `main` source remains the existing inventory/shopping/export/restore implementation; no APK or successful Android build was retrieved. Public GitHub Actions page/API inaccessible from this environment, and connector commit status does not expose workflow job results.
+- **Local Kotlin check PASS:** compiled production-equivalent `PlanAvailability.kt` and `QuantityRules.kt` with the Kotlin command-line compiler; seven smoke assertions passed (increase, underflow, overflow, low-stock, complete meals, unknown stock, repeated requirements). A reproducible `scripts/verify_core_kotlin.sh` was added to compile the repository's actual source files; checked-in script execution in CI remains unverified.
+- **Local SQLite logic checks PASS:** reproduced migration SQL from v1 and v2 to v3, plus reusable-list insertion; prior quantities/entries preserved, copied checkmarks cleared and source list left intact. These checks are NOT actual Android/SQLiteOpenHelper tests. The check scripts remain in `scripts/`.
+- **Blockers persist:** Android Gradle compilation, GitHub Actions workflow execution, Android instrumentation, APK installation and manual SAF export/restore round-trip are unverified. No production or user-data reliance authorized.
+- Next action when build evidence is available: inspect failing job logs, fix the first concrete error, rerun, then use disposable emulator/phone for upgrade and restore tests. Avoid feature expansion until a verified Android build exists.
+
 ## INV-05 restore source checkpoint — 2026-12-01
 - Added `InventoryRestore.kt` for JSON v1 **replace-all** restore with bounded UTF-8 input, format/version/type/ID/quantity checks, uniqueness and relationship validation, and an explicit preview before any database modification. Invalid or unsupported files are rejected.
 - Replacement is a single SQLite transaction: delete child records, reinsert parents/children with original IDs, verify foreign keys, commit only after the entire operation succeeds; a database exception must roll back to the previous state.
