@@ -149,4 +149,94 @@ class InventoryDatabaseInstrumentedTest {
         }
     }
 
+    @Test fun exportRestoreRoundTripPreservesMultipleInventoriesAndLinkedEntries() {
+        InventoryDatabase(context).use { db ->
+            val home = db.inventories().single()
+            val shop = db.addInventory("Woodshop")
+            db.addItem(home.id, "Eggs", 6, 2)
+            db.addItem(shop, "Brackets", 14, 4)
+            val bracketId = db.items(shop).single().id
+            val list = db.addShoppingList("Workshop Supplies")
+            db.addShopping(list, "Brackets", 3, bracketId)
+            val entryId = db.shopping(list).single().id
+            db.setShoppingChecked(entryId, true)
+            val snapshot = InventoryExport.create(db.readableDatabase)
+            val preview = InventoryRestore.preview(snapshot)
+            assertEquals(2, preview.inventories)
+            assertEquals(2, preview.items)
+            assertEquals(2, preview.lists)
+            assertEquals(1, preview.entries)
+
+            db.addInventory("Temporary")
+            db.addShopping(list, "Temporary purchase", 7)
+            InventoryRestore.restore(db.writableDatabase, snapshot)
+            assertEquals(2, db.inventories().size)
+            assertEquals(listOf("Eggs"), db.items(home.id).map { it.name })
+            assertEquals(14, db.items(shop).single().quantity)
+            val restored = db.shopping(list).single()
+            assertEquals(entryId, restored.id)
+            assertEquals(bracketId, restored.itemId)
+            assertTrue(restored.checked)
+            assertEquals(3, restored.amount)
+        }
+    }
+
+    @Test fun invalidReferenceIsRejectedBeforeExistingDataIsChanged() {
+        InventoryDatabase(context).use { db ->
+            db.addItem(db.inventories().single().id, "Saved Item", 7, 1)
+            val original = InventoryExport.create(db.readableDatabase)
+            val damaged = org.json.JSONObject(original)
+            damaged.getJSONArray("items").getJSONObject(0).put("inventory_id", 99999)
+            try {
+                InventoryRestore.restore(db.writableDatabase, damaged.toString())
+                fail("Invalid reference must be rejected")
+            } catch (_: IllegalArgumentException) { }
+            assertEquals(original, InventoryExport.create(db.readableDatabase))
+        }
+    }
+
+    @Test fun duplicateIdsAndUnsupportedFormatCannotOverwriteRecords() {
+        InventoryDatabase(context).use { db ->
+            val inventoryId = db.inventories().single().id
+            db.addItem(inventoryId, "Never lose this", 1, 0)
+            val original = InventoryExport.create(db.readableDatabase)
+            val damaged = org.json.JSONObject(original)
+            damaged.put("version", 999)
+            try {
+                InventoryRestore.restore(db.writableDatabase, damaged.toString())
+                fail("Unsupported version must be rejected")
+            } catch (_: IllegalArgumentException) { }
+            assertEquals(original, InventoryExport.create(db.readableDatabase))
+
+            val duplicate = org.json.JSONObject(original)
+            val inventories = duplicate.getJSONArray("inventories")
+            inventories.put(org.json.JSONObject(inventories.getJSONObject(0).toString()))
+            try {
+                InventoryRestore.restore(db.writableDatabase, duplicate.toString())
+                fail("Duplicate IDs must be rejected")
+            } catch (_: IllegalArgumentException) { }
+            assertEquals(original, InventoryExport.create(db.readableDatabase))
+        }
+    }
+
+    @Test fun writeFailureRollsBackEntireReplacement() {
+        InventoryDatabase(context).use { db ->
+            val homeId = db.inventories().single().id
+            db.addItem(homeId, "Existing Item", 2, 0)
+            val original = InventoryExport.create(db.readableDatabase)
+            val replacement = org.json.JSONObject(original)
+            replacement.getJSONArray("items").getJSONObject(0).put("name", "Replacement Item")
+            // Force a database error *after* restore deletes old records.
+            db.writableDatabase.execSQL(
+                "CREATE TRIGGER reject_replacement BEFORE INSERT ON items " +
+                    "WHEN NEW.name='Replacement Item' BEGIN SELECT RAISE(ABORT,'test rollback'); END"
+            )
+            try {
+                InventoryRestore.restore(db.writableDatabase, replacement.toString())
+                fail("Injected write failure must abort restore")
+            } catch (_: android.database.SQLException) { }
+            assertEquals(original, InventoryExport.create(db.readableDatabase))
+        }
+    }
+
 }
