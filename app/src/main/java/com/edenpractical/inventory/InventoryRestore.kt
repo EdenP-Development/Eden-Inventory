@@ -35,7 +35,7 @@ object InventoryRestore {
     fun restore(db: SQLiteDatabase, json: String): RestorePreview {
         val data = parse(json) // Validate fully before starting a destructive replacement.
         require(db.isOpen && !db.isReadOnly) { "Writable database required" }
-        require(db.isDatabaseIntegrityOk) { "Database integrity check failed" }
+        require(db.isDatabaseIntegrityOk()) { "Database integrity check failed" }
         db.setForeignKeyConstraintsEnabled(true)
         db.beginTransaction()
         try {
