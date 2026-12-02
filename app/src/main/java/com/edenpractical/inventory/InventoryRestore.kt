@@ -114,7 +114,7 @@ object InventoryRestore {
 
     private fun name(row: JSONObject): String {
         val value = row.opt("name")
-        require(value is String && value.isNotBlank() && value.trim().length <= 100) { "Invalid name" }
+        require(value is String && value.isNotBlank() && value.length <= 100) { "Invalid name" }
         return value
     }
 
