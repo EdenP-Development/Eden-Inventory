@@ -1,3 +1,10 @@
+## PR #3 merged — verified debug APK receipt (2026-12-03)
+- **Merged PR #3** into `main` at merge commit `b934fa1f7d99f6d2d5d9f12e113d6efc54080100`.
+- PR-head GitHub Actions run [47203178091](https://github.com/EdenP-Development/Eden-Inventory/actions/runs/47203178091): Linux Android build/JVM/SQL job **SUCCESS**, macOS emulator instrumented job **SUCCESS**. APK verification step confirmed package `com.edenpractical.inventory`, version `0.1.0-dev` / code 1, and valid APK signing signature, generating a SHA-256 + source-commit receipt.
+- Debug archive `eden-inventory-debug-apk`, artifact ID `15773472928`, expires 2026-12-17. Download the ZIP from the Actions run's Artifacts; extract both APK and `apk-receipt.txt`. Receipt source commit is PR head `2677627600f4a71051e858001abaaf8ae8b28756`, not later merge/documentation commits. Confirm extracted APK SHA-256 against receipt before testing.
+- The build is **internal debug only**; no physical-phone/Fire Tablet acceptance, manual export/restore file-picker verification or Beta 1 release approval. Test with invented data using `docs/FIRST_DEVICE_SMOKE_TEST.md`.
+- Earlier entries below document troubleshooting as historical checkpoints; PR #3 is no longer open. Retain the source-linked receipt with any recorded device feedback.
+
 ## PR #2 merged — Android first-use smoke tests (2026-12-03)
 - **Merged PR #2** to `main` at `2c9c47eeedaf7e1313e4c34638cdeda85795746b` after green head CI.
 - Final PR-head GitHub Actions run `47071217160`: both `verify` and macOS Android emulator `instrumented` jobs **SUCCESS**. Previous run `47071176868` also green. Android test report artifact `15701614524`; debug APK archive artifact `15700428822` retained temporarily in Actions.
