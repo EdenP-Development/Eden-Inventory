@@ -16,6 +16,12 @@ Build practical, easy-to-understand software. Household and business uses share 
 - [Hub project starter](https://github.com/EdenP-Development/Eden-Development-Standards/blob/main/templates/NEW_PROJECT_STARTER.md)
 - [Hub reusable toolkit](https://github.com/EdenP-Development/Eden-Development-Standards/blob/main/DEVELOPMENT_TOOLKIT.md)
 
+## PR #2 emulator test rewrite — 2026-12-03
+- GitHub runs `47065878442` (retry) and `47066784766` both completed with successful build jobs but Android emulator **failures**: same 2 of 14 tests, `FirstUseUiTest` Espresso `RootViewWithoutFocusException`; 12 other Android database tests passed. Unlocking the emulator alone did not solve the test focus problem.
+- Replaced the two focus-dependent Espresso tests with Android Activity view-tree smoke checks. New checks validate switching Inventory ↔ Shopping with no inventory setup, real button dispatch, visible item quantity after switching tabs, Activity recreation and persisted SQLite quantity. Removed redundant Espresso dependency. Production code unchanged.
+- **Coverage change:** new tests no longer automate adding/editing items via dialogs, marking entries complete, or filling forms. Those flows remain required in manual on-device acceptance and should get dedicated automated coverage later with a stable UI harness.
+- Latest change commits: `5462366` (test rewrite) and `f68ed26` (dependency removal). **Await GitHub CI passing for this exact branch head before merging PR #2**; no success claim for new tests yet.
+
 ## PR #2 UI-test failure triage — 2026-12-03
 - Original PR run `47023193391`: build/JVM and existing database tests passed; emulator completed 14 instrumented tests with **12 passed, 2 failed**. Both newly added Espresso UI tests failed with `RootViewWithoutFocusException` on macOS emulator. No evidence of failing inventory calculations or database persistence.
 - Updated `.github/workflows/android.yml` on `test/first-use-ui` to wake/unlock the emulator and extend display timeout before executing `connectedDebugAndroidTest`; source feature code unchanged. Commit `76e099a`.
