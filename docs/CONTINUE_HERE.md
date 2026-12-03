@@ -16,6 +16,13 @@ Build practical, easy-to-understand software. Household and business uses share 
 - [Hub project starter](https://github.com/EdenP-Development/Eden-Development-Standards/blob/main/templates/NEW_PROJECT_STARTER.md)
 - [Hub reusable toolkit](https://github.com/EdenP-Development/Eden-Development-Standards/blob/main/DEVELOPMENT_TOOLKIT.md)
 
+## UI smoke coverage PR #2 — 2026-12-02
+- Opened [PR #2](https://github.com/EdenP-Development/Eden-Inventory/pull/2), branch `test/first-use-ui`, adding Espresso test dependency and `FirstUseUiTest.kt`.
+- Two automated user-flow scenarios: (1) shopping list used with no inventory setup, entry quantity 2, check/uncheck and switch tabs; (2) add an inventory item with quantity/minimum and verify it survives Android Activity recreation. Uses disposable test data.
+- GitHub workflow run `47023193391` was started for PR #2. **Do not claim build or UI checks passed until the run is completed successfully.**
+- Manual phone/Fire Tablet acceptance, document picker export/restore UX, large-font and narrow-screen review remain outstanding. This test is not equivalent to real user QA.
+- After green CI, merge PR #2 and update the first-device checklist with exact coverage.
+
 ## PR #1 merged — verified Android baseline (2026-12-02)
 - **Merged PR #1 to `main`** with merge commit `56207cfae427e8130b7d9ac84b0223c1853c25f5`.
 - PR head `348218e` GitHub Actions run `46858698907`: **both jobs succeeded** — Android build/JVM + SQL checks and macOS Android emulator instrumentation. Prior successful run `46858647091` retained debug APK artifact `15593236384` and Android test reports `15593602282`.
