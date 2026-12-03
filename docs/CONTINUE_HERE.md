@@ -16,6 +16,25 @@ Build practical, easy-to-understand software. Household and business uses share 
 - [Hub project starter](https://github.com/EdenP-Development/Eden-Development-Standards/blob/main/templates/NEW_PROJECT_STARTER.md)
 - [Hub reusable toolkit](https://github.com/EdenP-Development/Eden-Development-Standards/blob/main/DEVELOPMENT_TOOLKIT.md)
 
+## PR #2 emulator test rewrite — 2026-12-03
+- GitHub runs `47065878442` (retry) and `47066784766` both completed with successful build jobs but Android emulator **failures**: same 2 of 14 tests, `FirstUseUiTest` Espresso `RootViewWithoutFocusException`; 12 other Android database tests passed. Unlocking the emulator alone did not solve the test focus problem.
+- Replaced the two focus-dependent Espresso tests with Android Activity view-tree smoke checks. New checks validate switching Inventory ↔ Shopping with no inventory setup, real button dispatch, visible item quantity after switching tabs, Activity recreation and persisted SQLite quantity. Removed redundant Espresso dependency. Production code unchanged.
+- **Coverage change:** new tests no longer automate adding/editing items via dialogs, marking entries complete, or filling forms. Those flows remain required in manual on-device acceptance and should get dedicated automated coverage later with a stable UI harness.
+- Latest change commits: `5462366` (test rewrite) and `f68ed26` (dependency removal). **Await GitHub CI passing for this exact branch head before merging PR #2**; no success claim for new tests yet.
+
+## PR #2 UI-test failure triage — 2026-12-03
+- Original PR run `47023193391`: build/JVM and existing database tests passed; emulator completed 14 instrumented tests with **12 passed, 2 failed**. Both newly added Espresso UI tests failed with `RootViewWithoutFocusException` on macOS emulator. No evidence of failing inventory calculations or database persistence.
+- Updated `.github/workflows/android.yml` on `test/first-use-ui` to wake/unlock the emulator and extend display timeout before executing `connectedDebugAndroidTest`; source feature code unchanged. Commit `76e099a`.
+- Follow-up run `47065878442` initially failed during Gradle artifact resolution due to Maven Central **HTTP 429**, not source compilation. A retry of failed jobs was requested successfully; the build/JVM job passed and the emulator job was **in progress at last observation**. Inspect job result and XML/HTML test reports before merging PR #2.
+- PR #2 remains open/unmerged. Physical-device UI, large-font, file-picker export/restore checks remain pending.
+
+## UI smoke coverage PR #2 — 2026-12-02
+- Opened [PR #2](https://github.com/EdenP-Development/Eden-Inventory/pull/2), branch `test/first-use-ui`, adding Espresso test dependency and `FirstUseUiTest.kt`.
+- Two automated user-flow scenarios: (1) shopping list used with no inventory setup, entry quantity 2, check/uncheck and switch tabs; (2) add an inventory item with quantity/minimum and verify it survives Android Activity recreation. Uses disposable test data.
+- GitHub workflow run `47023193391` was started for PR #2. **Do not claim build or UI checks passed until the run is completed successfully.**
+- Manual phone/Fire Tablet acceptance, document picker export/restore UX, large-font and narrow-screen review remain outstanding. This test is not equivalent to real user QA.
+- After green CI, merge PR #2 and update the first-device checklist with exact coverage.
+
 ## PR #1 merged — verified Android baseline (2026-12-02)
 - **Merged PR #1 to `main`** with merge commit `56207cfae427e8130b7d9ac84b0223c1853c25f5`.
 - PR head `348218e` GitHub Actions run `46858698907`: **both jobs succeeded** — Android build/JVM + SQL checks and macOS Android emulator instrumentation. Prior successful run `46858647091` retained debug APK artifact `15593236384` and Android test reports `15593602282`.
