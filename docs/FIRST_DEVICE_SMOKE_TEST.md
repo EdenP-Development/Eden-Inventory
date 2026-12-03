@@ -7,6 +7,8 @@ This is for **internal debug testing only**. The app is not a released beta. Use
 - Green macOS Android emulator + Android build run: https://github.com/EdenP-Development/Eden-Inventory/actions/runs/46858698907
 - Debug artifact from prior green run: https://github.com/EdenP-Development/Eden-Inventory/actions/runs/46858647091
 - Download `eden-inventory-debug-apk` from the **Artifacts** section of a green run; unzip and install the APK on a disposable test device.
+- After the provenance workflow passes, the `eden-inventory-debug-apk` artifact also contains `apk-receipt.txt`, recording package ID, version, build commit, APK SHA-256 and signature verification. Check that the receipt's SHA-256 matches the **extracted APK file** (not the outer GitHub ZIP), and record its commit SHA before installing.
+- The receipt proves identity/integrity at build time. It does **not** prove manual usability, restore behavior on a physical device, or release readiness.
 - Do not confuse this debug APK with a signed release build. If Android refuses installation, record the message and do not turn off protections to force it.
 
 ## Test with invented data
