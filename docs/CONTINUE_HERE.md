@@ -1,3 +1,11 @@
+## PR #2 merged — Android first-use smoke tests (2026-12-03)
+- **Merged PR #2** to `main` at `2c9c47eeedaf7e1313e4c34638cdeda85795746b` after green head CI.
+- Final PR-head GitHub Actions run `47071217160`: both `verify` and macOS Android emulator `instrumented` jobs **SUCCESS**. Previous run `47071176868` also green. Android test report artifact `15701614524`; debug APK archive artifact `15700428822` retained temporarily in Actions.
+- Two focus-independent Activity view-tree UI tests merged: Shopping tab without initial stock setup; Inventory/Shopping navigation and stock quantity persistence after activity recreation. The existing database/instrumentation tests also passed as part of the same job.
+- Coverage limitation: these smoke tests do **not** fill entry forms, confirm dialogs, drive document pickers, inspect layout visually, or cover a real physical device. Those remain Beta 1 acceptance blockers.
+- The PR's historical triage entries below document previous failed runs but **do not** describe current status. Treat verified source as merged, not an open PR. On any subsequent development change, require fresh CI for that commit.
+- Next: perform manual physical-device smoke checklist `docs/FIRST_DEVICE_SMOKE_TEST.md` using disposable records; capture screenshots or issue notes; do not release Beta 1 before export/restore and usability checks.
+
 # Eden Inventory — Handoff
 Updated: 2026-12-01
 
