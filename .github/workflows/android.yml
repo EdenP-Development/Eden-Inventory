@@ -45,11 +45,15 @@ jobs:
             app/build/test-results/
           if-no-files-found: ignore
           retention-days: 14
+      - name: Verify APK package, version and signature; generate test receipt
+        run: python3 scripts/verify_debug_apk.py
       - name: Retain debug APK for internal testing
         uses: actions/upload-artifact@v4
         with:
           name: eden-inventory-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            app/build/verification/apk-receipt.txt
           if-no-files-found: error
           retention-days: 14
 
