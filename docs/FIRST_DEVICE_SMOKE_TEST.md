@@ -4,8 +4,9 @@ This is for **internal debug testing only**. The app is not a released beta. Use
 
 ## Build provenance
 - PR #1 verified and merged 2026-12-02.
-- Green macOS Android emulator + Android build run: https://github.com/EdenP-Development/Eden-Inventory/actions/runs/46858698907
-- Debug artifact from prior green run: https://github.com/EdenP-Development/Eden-Inventory/actions/runs/46858647091
+- Most recent fully green, provenance-verified PR build: https://github.com/EdenP-Development/Eden-Inventory/actions/runs/47203178091 (source commit `2677627600f4a71051e858001abaaf8ae8b28756`).
+- Internal debug artifact `eden-inventory-debug-apk`: https://github.com/EdenP-Development/Eden-Inventory/actions/runs/47203178091/artifacts/15773472928 (retained through 2026-12-17). This is a verified PR build; the merge and documentation commits happened afterward.
+- PR #3 (APK receipt verification) merged to main 2026-12-03. For future phone tests, select a newer fully green build only after validating its own receipt.
 - Download `eden-inventory-debug-apk` from the **Artifacts** section of a green run; unzip and install the APK on a disposable test device.
 - After the provenance workflow passes, the `eden-inventory-debug-apk` artifact also contains `apk-receipt.txt`, recording package ID, version, build commit, APK SHA-256 and signature verification. Check that the receipt's SHA-256 matches the **extracted APK file** (not the outer GitHub ZIP), and record its commit SHA before installing.
 - The receipt proves identity/integrity at build time. It does **not** prove manual usability, restore behavior on a physical device, or release readiness.
