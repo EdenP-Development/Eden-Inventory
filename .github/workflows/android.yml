@@ -77,7 +77,12 @@ jobs:
           arch: x86_64
           profile: pixel_2
           disable-animations: true
-          script: gradle --no-daemon :app:connectedDebugAndroidTest
+          script: |
+            adb shell input keyevent KEYCODE_WAKEUP
+            adb shell wm dismiss-keyguard
+            adb shell input keyevent KEYCODE_MENU
+            adb shell settings put system screen_off_timeout 1800000
+            gradle --no-daemon :app:connectedDebugAndroidTest
       - name: Collect instrumented test reports
         if: always()
         uses: actions/upload-artifact@v4
