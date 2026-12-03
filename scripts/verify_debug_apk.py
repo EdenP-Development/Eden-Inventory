@@ -44,7 +44,7 @@ def main() -> None:
     apk = apks[0]
     badging = run(tool("aapt"), "dump", "badging", str(apk))
     package_line = next((line for line in badging.splitlines() if line.startswith("package: ")), "")
-    fields = dict(re.findall(r"\\b(name|versionCode|versionName)='([^']*)'", package_line))
+    fields = dict(re.findall(r"(?:^|[ ])(name|versionCode|versionName)='([^']*)'", package_line))
     if fields != {"name": EXPECTED_PACKAGE, "versionCode": EXPECTED_CODE,
                   "versionName": EXPECTED_VERSION}:
         raise RuntimeError(f"Unexpected APK package/version identity: {fields!r}")
