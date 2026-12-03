@@ -16,6 +16,12 @@ Build practical, easy-to-understand software. Household and business uses share 
 - [Hub project starter](https://github.com/EdenP-Development/Eden-Development-Standards/blob/main/templates/NEW_PROJECT_STARTER.md)
 - [Hub reusable toolkit](https://github.com/EdenP-Development/Eden-Development-Standards/blob/main/DEVELOPMENT_TOOLKIT.md)
 
+## PR #2 UI-test failure triage — 2026-12-03
+- Original PR run `47023193391`: build/JVM and existing database tests passed; emulator completed 14 instrumented tests with **12 passed, 2 failed**. Both newly added Espresso UI tests failed with `RootViewWithoutFocusException` on macOS emulator. No evidence of failing inventory calculations or database persistence.
+- Updated `.github/workflows/android.yml` on `test/first-use-ui` to wake/unlock the emulator and extend display timeout before executing `connectedDebugAndroidTest`; source feature code unchanged. Commit `76e099a`.
+- Follow-up run `47065878442` initially failed during Gradle artifact resolution due to Maven Central **HTTP 429**, not source compilation. A retry of failed jobs was requested successfully; the build/JVM job passed and the emulator job was **in progress at last observation**. Inspect job result and XML/HTML test reports before merging PR #2.
+- PR #2 remains open/unmerged. Physical-device UI, large-font, file-picker export/restore checks remain pending.
+
 ## UI smoke coverage PR #2 — 2026-12-02
 - Opened [PR #2](https://github.com/EdenP-Development/Eden-Inventory/pull/2), branch `test/first-use-ui`, adding Espresso test dependency and `FirstUseUiTest.kt`.
 - Two automated user-flow scenarios: (1) shopping list used with no inventory setup, entry quantity 2, check/uncheck and switch tabs; (2) add an inventory item with quantity/minimum and verify it survives Android Activity recreation. Uses disposable test data.
