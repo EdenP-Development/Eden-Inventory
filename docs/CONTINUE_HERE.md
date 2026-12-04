@@ -1,3 +1,9 @@
+## Emulator in-place upgrade rehearsal — PR candidate (2026-12-04)
+- On `test/emulator-inplace-upgrade`, added opt-in guarded Android instrumentation seeding two inventories, distinct quantities/minimums, and checked shopping entries, followed by a separate verification after `adb install -r` upgrades app `versionCode=1` to `2` using the **same runner's debug signing identity**.
+- Added `scripts/rehearse_emulator_upgrade.sh`, wired to macOS emulator workflow after ordinary instrumentation. Stages verify actual test counts and installed version code, failing CI if upgrade or stored records fail.
+- This is **not** proof that two independent CI runs use the same signer or that the owner's physical device can install an update. Owner-side protected signing workflow and physical device acceptance remain pending (Issue #7), as does JSON export/restore manual test (Issue #5).
+- Treat rehearsal as unverified until the branch passes GitHub Actions. The existing phone installation remains untouched.
+
 ## PR #12 merged — signed APK compatibility preflight (2026-12-04)
 - **PR #12 merged** into `main` at `ac9deb216ef3b527bd6bf53b85b910e4b138c60e` after both jobs in [Actions run 47289371716](https://github.com/EdenP-Development/Eden-Inventory/actions/runs/47289371716) passed.
 - PR #12 reconciled the conflicts with already-merged PR #10 and includes both: six signer parsing fixtures and ten APK receipt comparison tests; the Android build and emulator checks were verified on the combined source.
