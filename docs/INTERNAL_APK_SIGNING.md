@@ -16,7 +16,7 @@ The regular `android.yml` PR workflow uses runner-generated Android debug keys a
    - `EDEN_INTERNAL_KEY_ALIAS` — `eden-internal-test` (or your chosen alias)
    - `EDEN_INTERNAL_KEY_PASSWORD` — key password
    - `EDEN_INTERNAL_SIGNER_SHA256` — expected SHA-256 certificate fingerprint
-4. In GitHub Actions, run **Build stable-signed internal test APK** via manual **Run workflow** on the intended branch. The workflow fails closed if any secret is absent, builds and unit-tests the APK, verifies its signer and identity, and uploads the ZIP containing an APK and receipt.
+4. In GitHub Actions, run **Build stable-signed internal test APK** via manual **Run workflow**, selecting **`main` only**. The signing job now refuses to run on a different Git ref. Keep `main` protected through normal review and CI checks; the workflow's branch check does not protect against an authorized contributor changing workflow code or accessing repository secrets. The workflow fails closed if any secret is absent, builds and unit-tests the APK, verifies its signer and identity, and uploads the ZIP containing an APK and receipt.
 5. Retain a secure copy of the keystore. **A new key is not interchangeable with an old key**, even if the package name is identical. Only the owner should manage the secrets and encrypted backup.
 
 ## Compare two build receipts before installing
@@ -36,6 +36,11 @@ A passing comparison is a preflight only: it does not install the APK, verify th
 - Perform a real in-place upgrade on a disposable-data phone, **without uninstalling**, then verify inventories, quantities, shopping items, and completion state survive reboot/relaunch.
 - Test export/restore separately per `docs/FIRST_DEVICE_SMOKE_TEST.md` and [Issue #5](https://github.com/EdenP-Development/Eden-Inventory/issues/5). A correct signature never proves restore correctness.
 - Stop if Android reports signature mismatch, APK install failure, missing data or unexpected record changes. Record actual results in [Issue #7](https://github.com/EdenP-Development/Eden-Inventory/issues/7).
+
+## Owner-key security boundary
+- Keep private keys and all secrets out of issues, chat, screenshots, commit history and public Actions artifacts. Only key fingerprints belong in receipts.
+- The manual signing job is scoped to `refs/heads/main`; a run selected from another branch will be skipped. This helps prevent accidental builds from unreviewed work but **is not a complete secret isolation boundary**: someone with sufficient permissions to edit or run workflows may still endanger repository-level secrets. Use protected-branch review and narrow GitHub Actions permissions, and consider a protected environment with restricted branches and required owner approval before enabling the signing secrets.
+- Do not use a new internal signing key to overwrite a phone installation signed with a different legacy debug key. Preserve the existing installation and data; first prove/export a safe backup via the real device.
 
 ## Boundaries
 - Internal builds keep package `com.edenpractical.inventory` and `0.1.0-dev` display version. A dedicated workflow sets code to `100000 + GitHub workflow run number`, monotonically increasing **within this workflow**, to permit future updates of the same signing series.
