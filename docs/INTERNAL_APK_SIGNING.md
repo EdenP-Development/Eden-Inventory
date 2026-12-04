@@ -30,6 +30,19 @@ This fails when package names or signing certificates differ, the candidate vers
 
 A passing comparison is a preflight only: it does not install the APK, verify that the phone's installed build matches the old receipt, or prove inventory survives. Continue with the physical in-place update acceptance below. Never uninstall to bypass a rejection.
 
+## Read-only inspection of the installed phone APK
+Before attempting any upgrade, connect the phone to TUBER with USB debugging authorized and install Android SDK platform-tools (`adb`) and build-tools (`aapt`, `apksigner`). With the candidate build's original `apk-receipt.txt`:
+
+```powershell
+python scripts/inspect_installed_apk.py candidate-apk-receipt.txt
+```
+
+If multiple Android devices are connected, use `--serial SERIAL`. Optionally include `--installed-receipt previous-apk-receipt.txt` to also prove the pulled installed APK exactly matches the claimed old build's SHA-256, signer, package and version.
+
+The script uses read-only `adb shell pm path` and `adb pull` to obtain the *installed APK binary*, validates it using Android build-tools, then checks its actual package, signing certificate, version and bytes against the candidate receipt. It makes **no installation or phone-data changes**. It refuses unknown split-APK layouts, inaccessible APKs, unexpected identities, signature mismatches, and non-increasing version codes. Some devices can deny access to the installed APK; in that case stop and record the failure rather than force an install or uninstall.
+
+A pass means only the **upgrade identity preflight** passed. It does not prove that the candidate APK file matches its receipt (independently hash-check the downloaded APK), that the update will install, or that stored data will survive. The existing app remains untouched until you explicitly undertake a separate backup and upgrade acceptance test.
+
 ## Safe phone upgrade acceptance — required before reliance on test data
 - A prior GitHub CI debug APK may be signed with a **different ephemeral key**. A newly created stable key cannot update that installed copy. Do not uninstall, clear storage, or use force-install workarounds. If you have only disposable data, decide deliberately whether to export and start a new isolated internal-signing baseline; that is a separate manual decision, not an automated upgrade.
 - Verify package ID, signer SHA-256, version code, source commit, and APK SHA-256 in the ZIP receipt. Ensure the currently installed version is from the **same stable-signed series** and the new version code is higher.
