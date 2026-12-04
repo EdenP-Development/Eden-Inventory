@@ -1,3 +1,11 @@
+## Physical Android screenshots — first UX findings (2026-12-03)
+- Owner provided ten phone screenshots showing Add item form, inventory quantity change (20, 14, low at 4), Shopping empty/checked/unchecked, and Export/Restore warning dialogs. **These are visual observations, not proof of successful JSON export/restore.** No completed save/recovery round-trip yet.
+- Confirmed UI defect: app title intrudes into the system status-bar region on target-35 phone; status icons are low contrast. Fix branch `fix/phone-ui-insets-tabs` adds Android 15 system-bar padding and dark status-bar icon styling. Physical re-test required.
+- Confirmed UI defect: current selected tab was rendered disabled (grey text) while inactive tab looked stronger. Fix uses distinct active green/high-contrast tab and keeps both controls enabled; added Android instrumentation selection assertions.
+- Remaining UX opportunities (not yet implemented): Export/Restore controls occupy prominent Home space; warning dialogs are text-heavy; shopping rows use large full-width edit buttons and wasted vertical space; item status currently only plain `LOW` text. Consider a compact toolbar/settings area, clearer card hierarchy, and richer yet restrained low-stock treatment after first two fixes are verified.
+- Avoid claiming first physical QA complete. Screenshots do support that navigation and stock quantity changes were possible on the phone, but do not establish persistence after restart, real device restore correctness, accessibility, or release readiness.
+- PR for fixes must pass Android build and emulator tests before merge. Preserve existing SQLite data schema and export/restore logic.
+
 ## PR #3 merged — verified debug APK receipt (2026-12-03)
 - **Merged PR #3** into `main` at merge commit `b934fa1f7d99f6d2d5d9f12e113d6efc54080100`.
 - PR-head GitHub Actions run [47203178091](https://github.com/EdenP-Development/Eden-Inventory/actions/runs/47203178091): Linux Android build/JVM/SQL job **SUCCESS**, macOS emulator instrumented job **SUCCESS**. APK verification step confirmed package `com.edenpractical.inventory`, version `0.1.0-dev` / code 1, and valid APK signing signature, generating a SHA-256 + source-commit receipt.

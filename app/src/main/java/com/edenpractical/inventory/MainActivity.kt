@@ -7,6 +7,9 @@ import java.io.OutputStreamWriter
 import android.app.AlertDialog
 import android.os.Bundle
 import android.graphics.Typeface
+import android.content.res.ColorStateList
+import android.os.Build
+import android.view.WindowInsets
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
@@ -27,6 +30,9 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Make system status icons legible against the light app surface.
+        window.decorView.systemUiVisibility = window.decorView.systemUiVisibility or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+        window.statusBarColor = 0xFFF7F7F4.toInt()
         store = InventoryDatabase(this)
         activeInventoryId = savedInstanceState?.getLong("inventory") ?: store.inventories().first().id
         tab = savedInstanceState?.getInt("tab") ?: 0
@@ -142,6 +148,15 @@ class MainActivity : Activity() {
             setPadding(pad(), pad(), pad(), pad())
             setBackgroundColor(0xFFF7F7F4.toInt())
         }
+        // Android 15 draws target-35 app content edge-to-edge.
+        // Reserve status/navigation insets while preserving the app layout.
+        if (Build.VERSION.SDK_INT >= 35) {
+            root.setOnApplyWindowInsetsListener { view, insets ->
+                val bars = insets.getInsets(WindowInsets.Type.systemBars())
+                view.setPadding(pad(), pad() + bars.top, pad(), pad() + bars.bottom)
+                insets
+            }
+        }
         val heading = TextView(this).apply {
             text = "Eden Inventory"
             textSize = 26f
@@ -158,8 +173,15 @@ class MainActivity : Activity() {
         listOf("Inventory", "Shopping").forEachIndexed { index, name ->
             tabs.addView(Button(this).apply {
                 text = name
-                isEnabled = index != tab
-                setOnClickListener { tab = index; draw() }
+                // Show active tab via contrast, not disabled-button styling.
+                val selected = index == tab
+                isSelected = selected
+                backgroundTintList = ColorStateList.valueOf(
+                    if (selected) 0xFF24574B.toInt() else 0xFFE3E8E4.toInt()
+                )
+                setTextColor(if (selected) 0xFFFFFFFF.toInt() else 0xFF202826.toInt())
+                contentDescription = "$name tab" + if (selected) ", selected" else ""
+                setOnClickListener { if (tab != index) { tab = index; draw() } }
             }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         }
         root.addView(tabs)
