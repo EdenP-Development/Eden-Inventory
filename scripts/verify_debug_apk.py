@@ -36,6 +36,22 @@ def run(*args: str) -> str:
     return proc.stdout.strip()
 
 
+def extract_signer_digest(signature_details: str) -> str:
+    # Android SDK apksigner labels can be "Signer #1" or "V2 Signer".
+    digests = {
+        line.split("certificate SHA-256 digest:", 1)[1].strip().lower()
+        for line in signature_details.splitlines()
+        if "certificate SHA-256 digest:" in line
+        and "Signer" in line.split("certificate SHA-256 digest:", 1)[0]
+    }
+    if len(digests) != 1:
+        raise RuntimeError(f"Expected exactly one unique signer certificate; found {len(digests)}")
+    signer = digests.pop()
+    if not re.fullmatch(r"[0-9a-f]{64}", signer):
+        raise RuntimeError("Invalid signer certificate SHA-256 fingerprint")
+    return signer
+
+
 def main() -> None:
     apk_dir = Path("app/build/outputs/apk/debug")
     apks = sorted(apk_dir.glob("*.apk"))
@@ -49,22 +65,7 @@ def main() -> None:
                   "versionName": EXPECTED_VERSION}:
         raise RuntimeError(f"Unexpected APK package/version identity: {fields!r}")
     signature_details = run(tool("apksigner"), "verify", "--verbose", "--print-certs", str(apk))
-    signer_digests = {
-        line.split("certificate SHA-256 digest:", 1)[1].strip().lower()
-        for line in signature_details.splitlines()
-        if "Signer" in line.split("certificate SHA-256 digest:", 1)[0]
-        and "certificate SHA-256 digest:" in line
-    }
-    # apksigner may label signers by number or by supported SDK range.
-    # Multiple signature schemes for one certificate are acceptable.
-    if len(signer_digests) != 1:
-        raise RuntimeError(
-            f"Expected one unique signer certificate SHA-256; found {len(signer_digests)}. "
-            f"apksigner output: {signature_details[:1000]!r}"
-        )
-    signer_digest = signer_digests.pop()
-    if not re.fullmatch(r"[0-9a-f]{64}", signer_digest):
-        raise RuntimeError("Invalid signer certificate SHA-256 fingerprint")
+    signer_digest = extract_signer_digest(signature_details)
     expected_signer = os.environ.get("EDEN_EXPECTED_SIGNER_SHA256", "").strip().lower().replace(":", "")
     if expected_signer and signer_digest != expected_signer:
         raise RuntimeError("APK signing certificate does not match the approved internal signer")

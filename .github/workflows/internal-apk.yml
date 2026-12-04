@@ -42,6 +42,8 @@ jobs:
           echo "EDEN_INTERNAL_VERSION_CODE=$((100000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
       - name: Build signed debug APK and run unit tests
         run: gradle --no-daemon :app:assembleDebug :app:testDebugUnitTest
+      - name: Check APK signing parser regression fixtures
+        run: python3 -m unittest discover -s scripts -p 'test_verify_debug_apk.py'
       - name: Verify signer, identity, version and checksum
         run: python3 scripts/verify_debug_apk.py
       - name: Publish internal phone-test APK and receipt
