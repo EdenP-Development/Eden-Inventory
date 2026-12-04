@@ -1,3 +1,15 @@
+## PR #6 merged — compact shopping actions (2026-12-03)
+- Merged [PR #6](https://github.com/EdenP-Development/Eden-Inventory/pull/6) to `main`, merge commit `fdc3b6063dc5d55008cc37a1d615d623e2b79926`.
+- [Actions run 47251129138](https://github.com/EdenP-Development/Eden-Inventory/actions/runs/47251129138): Android build/APK identity checks **passed** and emulator instrumentation **passed**.
+- Shopping items now show **Edit**, **Got it/Undo**, **Remove** together in a compact row. Added regression test asserting the three controls share a row and checked state survives undo. Original inventory/shopping schema unchanged.
+- **Phone QA still pending for this layout**, especially narrow screen and larger text. Do not claim real-device review of the new row until a new signed compatible APK is installed.
+
+## Signing continuity investigation — Issue #7 / PR #8 (2026-12-03)
+- Identified risk: fresh GitHub-hosted CI debug builds may have different signing certificates; incompatible APKs may be refused as updates. **Do not uninstall the installed testing app to force an upgrade** or clear test records.
+- [Issue #7](https://github.com/EdenP-Development/Eden-Inventory/issues/7) tracks persistent internal signing plus actual in-place upgrade and saved-data preservation acceptance.
+- [PR #8](https://github.com/EdenP-Development/Eden-Inventory/pull/8) adds public signer certificate SHA-256 to the APK provenance receipt. First run failed due to unexpected apksigner signer output syntax; parser was improved to accept SDK-range signer labels. New run `47252632063` was **in progress when checked**. **PR #8 not merged.** Recording signer certificates does not yet solve signing continuity.
+- Physical JSON export and restore were only visually checked, not executed. [Issue #5](https://github.com/EdenP-Development/Eden-Inventory/issues/5) remains open and blocks Beta 1 acceptance.
+
 ## PR #4 merged — physical-phone UI corrections (2026-12-03)
 - **PR #4 merged** into `main` at `5ab653adf24ff1c20bf0b924c6c15e5be06cfcdb`.
 - Successful [GitHub Actions 47248910862](https://github.com/EdenP-Development/Eden-Inventory/actions/runs/47248910862): Android build/JVM/SQL/APK verification **passed**; Android emulator instrumentation **passed**.
