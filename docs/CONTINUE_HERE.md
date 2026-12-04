@@ -1,3 +1,11 @@
+## PR #4 merged — physical-phone UI corrections (2026-12-03)
+- **PR #4 merged** into `main` at `5ab653adf24ff1c20bf0b924c6c15e5be06cfcdb`.
+- Successful [GitHub Actions 47248910862](https://github.com/EdenP-Development/Eden-Inventory/actions/runs/47248910862): Android build/JVM/SQL/APK verification **passed**; Android emulator instrumentation **passed**.
+- Source-linked internal debug APK artifact `eden-inventory-debug-apk`, ID `15798775268`, expires 2026-12-18, includes checksum receipt. Source commit for that artifact: PR head `8988ef11c99bc5c79b2fe489b215f482be67c875`, not the merge commit.
+- Implements Android 15 status-bar inset and icon-contrast correction, plus high-contrast selected tabs and selection assertions. **Visual re-test on owner phone still required**; emulator success does not prove system-bar layout on their hardware.
+- Owner explicitly confirmed they only opened export/restore dialogs—no actual save or recovery round-trip. Tracked in [Issue #5](https://github.com/EdenP-Development/Eden-Inventory/issues/5); keep as Beta 1 blocker until executed with disposable records.
+- Older entries below are historical; PR #4 is merged.
+
 ## Physical Android screenshots — first UX findings (2026-12-03)
 - Owner provided ten phone screenshots showing Add item form, inventory quantity change (20, 14, low at 4), Shopping empty/checked/unchecked, and Export/Restore warning dialogs. **These are visual observations, not proof of successful JSON export/restore.** No completed save/recovery round-trip yet.
 - Confirmed UI defect: app title intrudes into the system status-bar region on target-35 phone; status icons are low contrast. Fix branch `fix/phone-ui-insets-tabs` adds Android 15 system-bar padding and dark status-bar icon styling. Physical re-test required.
