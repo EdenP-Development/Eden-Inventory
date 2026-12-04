@@ -52,6 +52,16 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
+    private fun showDataBackupMenu() {
+        AlertDialog.Builder(this)
+            .setTitle("Data & backup")
+            .setItems(arrayOf("Export data", "Restore data")) { _, which ->
+                if (which == 0) beginExport() else beginRestore()
+            }
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
     private fun beginExport() {
         AlertDialog.Builder(this)
             .setTitle("Export a copy of your data?")
@@ -165,10 +175,9 @@ class MainActivity : Activity() {
         }
         root.addView(heading)
         root.addView(TextView(this).apply { text = "Your supplies, your way. Offline."; textSize = 14f })
-        root.addView(row(
-            action("Export data") { beginExport() },
-            action("Restore data") { beginRestore() }
-        ))
+        // Keep backups discoverable without making uncommon/destructive actions
+        // compete with Inventory and Shopping for the primary screen space.
+        root.addView(action("Data & backup") { showDataBackupMenu() })
         val tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         listOf("Inventory", "Shopping").forEachIndexed { index, name ->
             tabs.addView(Button(this).apply {
