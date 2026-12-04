@@ -1,0 +1,33 @@
+# Stable internal APK signing — setup and upgrade procedure
+
+**Status:** Configuration groundwork only. A stable-signed APK has NOT been built or installed yet. Never uninstall the existing test app to force an upgrade.
+
+## Why this is separate from ordinary CI
+The regular `android.yml` PR workflow uses runner-generated Android debug keys and tests compilation/emulator behavior. Fresh runners may use different keys, so those artifacts may not be compatible with the APK already installed on a phone.
+
+`internal-apk.yml` is a manually dispatched, separate workflow for an internal-test-only signing identity. It never publishes to app stores, never commits a private key, and refuses to build if secrets are missing.
+
+## One-time owner-side setup (use TUBER)
+1. Create a *new dedicated internal-testing keystore* on a secure computer with `keytool -genkeypair -v -keystore eden-internal-test.jks -alias eden-internal-test -keyalg RSA -keysize 3072 -validity 3650`. Use strong, distinct passwords and make an offline secure backup of the keystore and passwords. **Do not upload the keystore, passwords, or raw Base64 output to chat or a Git commit.**
+2. Obtain its certificate SHA-256 using `keytool -list -v -keystore eden-internal-test.jks -alias eden-internal-test`; identify the SHA256 fingerprint. This public certificate fingerprint is not the private key.
+3. Base64-encode the **file bytes** locally without line breaks (PowerShell: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("eden-internal-test.jks"))`), then privately set the following five GitHub repository **Actions secrets**:
+   - `EDEN_INTERNAL_KEYSTORE_BASE64` — Base64-encoded keystore bytes
+   - `EDEN_INTERNAL_KEYSTORE_PASSWORD` — store password
+   - `EDEN_INTERNAL_KEY_ALIAS` — `eden-internal-test` (or your chosen alias)
+   - `EDEN_INTERNAL_KEY_PASSWORD` — key password
+   - `EDEN_INTERNAL_SIGNER_SHA256` — expected SHA-256 certificate fingerprint
+4. In GitHub Actions, run **Build stable-signed internal test APK** via manual **Run workflow** on the intended branch. The workflow fails closed if any secret is absent, builds and unit-tests the APK, verifies its signer and identity, and uploads the ZIP containing an APK and receipt.
+5. Retain a secure copy of the keystore. **A new key is not interchangeable with an old key**, even if the package name is identical. Only the owner should manage the secrets and encrypted backup.
+
+## Safe phone upgrade acceptance — required before reliance on test data
+- A prior GitHub CI debug APK may be signed with a **different ephemeral key**. A newly created stable key cannot update that installed copy. Do not uninstall, clear storage, or use force-install workarounds. If you have only disposable data, decide deliberately whether to export and start a new isolated internal-signing baseline; that is a separate manual decision, not an automated upgrade.
+- Verify package ID, signer SHA-256, version code, source commit, and APK SHA-256 in the ZIP receipt. Ensure the currently installed version is from the **same stable-signed series** and the new version code is higher.
+- Perform a real in-place upgrade on a disposable-data phone, **without uninstalling**, then verify inventories, quantities, shopping items, and completion state survive reboot/relaunch.
+- Test export/restore separately per `docs/FIRST_DEVICE_SMOKE_TEST.md` and [Issue #5](https://github.com/EdenP-Development/Eden-Inventory/issues/5). A correct signature never proves restore correctness.
+- Stop if Android reports signature mismatch, APK install failure, missing data or unexpected record changes. Record actual results in [Issue #7](https://github.com/EdenP-Development/Eden-Inventory/issues/7).
+
+## Boundaries
+- Internal builds keep package `com.edenpractical.inventory` and `0.1.0-dev` display version. A dedicated workflow sets code to `100000 + GitHub workflow run number`, monotonically increasing **within this workflow**, to permit future updates of the same signing series.
+- Regular PR debug APKs still use the default version code 1 and runner debug key; **do not treat them as upgrades** of the protected internal-signed series.
+- The keystore must remain private. The fingerprint is public; certificate fingerprints, source commit, version and APK checksums are included in the artifact receipt.
+- Not a production release-signing policy or security certification.
