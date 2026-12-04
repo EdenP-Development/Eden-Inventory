@@ -10,6 +10,8 @@ This is for **internal debug testing only**. The app is not a released beta. Use
 - Download `eden-inventory-debug-apk` from the **Artifacts** section of a green run; unzip and install the APK on a disposable test device.
 - After the provenance workflow passes, the `eden-inventory-debug-apk` artifact also contains `apk-receipt.txt`, recording package ID, version, build commit, APK SHA-256 and signature verification. Check that the receipt's SHA-256 matches the **extracted APK file** (not the outer GitHub ZIP), and record its commit SHA before installing.
 - The receipt proves identity/integrity at build time. It does **not** prove manual usability, restore behavior on a physical device, or release readiness.
+- **Do not uninstall the existing test app to force a newer APK to install.** Different GitHub CI runs may use different debug-signing certificates, in which case Android blocks in-place upgrades. Keep current test data intact; record the APK receipt and report an install signature mismatch instead. See [Issue #7](https://github.com/EdenP-Development/Eden-Inventory/issues/7).
+- For APKs built after signer-fingerprint verification lands, compare `sha256_signer_certificate` between the **installed build's receipt** and the new build's receipt. The values must match for Android to accept a signing-compatible update. A matching certificate alone does not prove that an upgrade preserves records; verify data again after install.
 - Do not confuse this debug APK with a signed release build. If Android refuses installation, record the message and do not turn off protections to force it.
 
 ## Test with invented data
