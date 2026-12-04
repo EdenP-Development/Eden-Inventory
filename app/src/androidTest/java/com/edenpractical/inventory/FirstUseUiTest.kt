@@ -85,4 +85,32 @@ class FirstUseUiTest {
             assertEquals(3, db.items(db.inventories().single().id).single().quantity)
         }
     }
+    @Test fun shoppingEntryActionsStayTogetherAndCheckOffPersists() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        context.deleteDatabase("eden_inventory.db")
+        InventoryDatabase(context).use { db ->
+            db.addShopping(db.shoppingLists().single().id, "Bread", 2, null)
+        }
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                press(activity, "Shopping")
+                text(activity, "○ Bread × 2")
+                val buttons = listOf("Edit", "Got it", "Remove")
+                    .map { text(activity, it) as Button }
+                assertSame("Actions should share a parent row", buttons[0].parent, buttons[1].parent)
+                assertSame("Actions should share a parent row", buttons[1].parent, buttons[2].parent)
+                press(activity, "Got it")
+                text(activity, "✓ Bread × 2")
+                press(activity, "Undo")
+                text(activity, "○ Bread × 2")
+            }
+        }
+        InventoryDatabase(context).use { db ->
+            val entry = db.shopping(db.shoppingLists().single().id).single()
+            assertEquals("Bread", entry.name)
+            assertEquals(2, entry.amount)
+            assertFalse(entry.checked)
+        }
+    }
+
 }
