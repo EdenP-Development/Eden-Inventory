@@ -7,6 +7,8 @@ permissions:
 
 jobs:
   internal-apk:
+    # Only the reviewed main branch can run the owner-key signing path.
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
