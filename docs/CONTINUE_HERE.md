@@ -1,3 +1,8 @@
+## Internal signing main-only guard proposed — PR #16 (2026-12-04)
+- [PR #16](https://github.com/EdenP-Development/Eden-Inventory/pull/16) changes `.github/workflows/internal-apk.yml` so the manual owner-key signing job only executes when the selected Git ref is `refs/heads/main`. Owner setup notes now require selecting main and explain the need for branch protection/protected environments before enabling secrets.
+- [Actions run 47304150380](https://github.com/EdenP-Development/Eden-Inventory/actions/runs/47304150380) was still in progress at last check. **PR #16 is open and unmerged until green.** This branch policy is defense in depth, not a substitute for repository permission controls.
+- No signing secrets were supplied, no protected internal APK was generated, and no phone app or data was touched. Existing Issue #7 safety gate remains.
+
 ## PR #15 merged — validated JSON backup recovery (2026-12-04)
 - [PR #15](https://github.com/EdenP-Development/Eden-Inventory/pull/15) merged to `main` at `f3e011d95ba9e47e73ae60133f1e4248b2fd6787` after both jobs in [Actions run 47299877598](https://github.com/EdenP-Development/Eden-Inventory/actions/runs/47299877598) succeeded. Its new `ExportRestoreRoundTripTest.kt` uses a disposable on-emulator SQLite DB to export, modify data, reject malformed JSON without changing the DB, restore and reopen to verify inventories, quantities, minimum thresholds, checked linked shopping entries and removal of temporary data.
 - This verifies the core database JSON recovery flow, **not** actual Android Storage Access Framework document-picker interactions on the owner's phone. [Issue #5](https://github.com/EdenP-Development/Eden-Inventory/issues/5) remains OPEN; Beta 1 not approved.
