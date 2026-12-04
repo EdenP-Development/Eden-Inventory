@@ -48,8 +48,25 @@ def main() -> None:
     if fields != {"name": EXPECTED_PACKAGE, "versionCode": EXPECTED_CODE,
                   "versionName": EXPECTED_VERSION}:
         raise RuntimeError(f"Unexpected APK package/version identity: {fields!r}")
-    run(tool("apksigner"), "verify", "--verbose", str(apk))
-    digest = hashlib.file_digest(apk.open("rb"), "sha256").hexdigest()
+    signature_details = run(tool("apksigner"), "verify", "--verbose", "--print-certs", str(apk))
+    signer_digests = {
+        line.split("certificate SHA-256 digest:", 1)[1].strip().lower()
+        for line in signature_details.splitlines()
+        if "Signer" in line.split("certificate SHA-256 digest:", 1)[0]
+        and "certificate SHA-256 digest:" in line
+    }
+    # apksigner may label signers by number or by supported SDK range.
+    # Multiple signature schemes for one certificate are acceptable.
+    if len(signer_digests) != 1:
+        raise RuntimeError(
+            f"Expected one unique signer certificate SHA-256; found {len(signer_digests)}. "
+            f"apksigner output: {signature_details[:1000]!r}"
+        )
+    signer_digest = signer_digests.pop()
+    if not re.fullmatch(r"[0-9a-f]{64}", signer_digest):
+        raise RuntimeError("Invalid signer certificate SHA-256 fingerprint")
+    with apk.open("rb") as apk_stream:
+        digest = hashlib.file_digest(apk_stream, "sha256").hexdigest()
     source = os.environ.get("GITHUB_SHA", "local-unverified")
     run_number = os.environ.get("GITHUB_RUN_NUMBER", "local")
     receipt = "\n".join([
@@ -61,6 +78,7 @@ def main() -> None:
         f"version_code={fields['versionCode']}",
         f"version_name={fields['versionName']}",
         f"sha256_apk={digest}",
+        f"sha256_signer_certificate={signer_digest}",
         f"size_bytes={apk.stat().st_size}",
         "signature_verification=passed",
         "release_approved=no",
