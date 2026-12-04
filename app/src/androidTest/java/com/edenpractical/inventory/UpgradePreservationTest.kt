@@ -3,18 +3,22 @@ package com.edenpractical.inventory
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assume.assumeTrue
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
  * Invoked in two separate instrumentation processes around an adb install -r.
- * These methods must NEVER be included in ordinary connectedDebugAndroidTest:
- * the opt-in emulator upgrade workflow invokes them by name.
+ * Ordinary test runs skip these stages unless invoked with the explicit
+ * edenUpgradeStage argument; the separate rehearsal invokes them by name.
  */
 @RunWith(AndroidJUnit4::class)
 class UpgradePreservationTest {
     @Test fun seedForUpgrade() {
+        assumeTrue("Only run in controlled upgrade rehearsal",
+            InstrumentationRegistry.getArguments().getString("edenUpgradeStage") == "seed")
         val context = ApplicationProvider.getApplicationContext<Context>()
         // This only runs against a disposable emulator in the upgrade rehearsal.
         context.deleteDatabase("eden_inventory.db")
@@ -32,6 +36,8 @@ class UpgradePreservationTest {
     }
 
     @Test fun verifyAfterUpgrade() {
+        assumeTrue("Only run in controlled upgrade rehearsal",
+            InstrumentationRegistry.getArguments().getString("edenUpgradeStage") == "verify")
         val context = ApplicationProvider.getApplicationContext<Context>()
         // Never create test records here: missing DB is a failure.
         val dbFile = context.getDatabasePath("eden_inventory.db")
