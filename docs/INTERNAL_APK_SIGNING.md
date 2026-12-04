@@ -19,6 +19,17 @@ The regular `android.yml` PR workflow uses runner-generated Android debug keys a
 4. In GitHub Actions, run **Build stable-signed internal test APK** via manual **Run workflow** on the intended branch. The workflow fails closed if any secret is absent, builds and unit-tests the APK, verifies its signer and identity, and uploads the ZIP containing an APK and receipt.
 5. Retain a secure copy of the keystore. **A new key is not interchangeable with an old key**, even if the package name is identical. Only the owner should manage the secrets and encrypted backup.
 
+## Compare two build receipts before installing
+After both internal builds are verified, retain their `apk-receipt.txt` files locally. Run:
+
+```bash
+python3 scripts/compare_apk_receipts.py previous-apk-receipt.txt candidate-apk-receipt.txt
+```
+
+This fails when package names or signing certificates differ, the candidate version code is not higher, checksums are identical, or the receipt is malformed. **The previous receipt must belong to the build actually installed on the phone**; merely choosing any older GitHub artifact is not proof of the installed signer. Old receipts without a signer fingerprint will be rejected rather than guessed.
+
+A passing comparison is a preflight only: it does not install the APK, verify that the phone's installed build matches the old receipt, or prove inventory survives. Continue with the physical in-place update acceptance below. Never uninstall to bypass a rejection.
+
 ## Safe phone upgrade acceptance — required before reliance on test data
 - A prior GitHub CI debug APK may be signed with a **different ephemeral key**. A newly created stable key cannot update that installed copy. Do not uninstall, clear storage, or use force-install workarounds. If you have only disposable data, decide deliberately whether to export and start a new isolated internal-signing baseline; that is a separate manual decision, not an automated upgrade.
 - Verify package ID, signer SHA-256, version code, source commit, and APK SHA-256 in the ZIP receipt. Ensure the currently installed version is from the **same stable-signed series** and the new version code is higher.
