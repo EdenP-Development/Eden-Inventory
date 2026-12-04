@@ -50,7 +50,7 @@ def main() -> None:
         raise RuntimeError(f"Unexpected APK package/version identity: {fields!r}")
     signature_details = run(tool("apksigner"), "verify", "--verbose", "--print-certs", str(apk))
     signer_lines = [line for line in signature_details.splitlines()
-                    if re.match(r"Signer #\\d+ certificate SHA-256 digest:", line.strip())]
+                    if re.match(r"Signer #[0-9]+ certificate SHA-256 digest:", line.strip())]
     if len(signer_lines) != 1:
         raise RuntimeError(f"Expected one signer SHA-256 certificate fingerprint; found {len(signer_lines)}")
     signer_digest = signer_lines[0].split(":", 1)[1].strip().lower()
