@@ -1,3 +1,10 @@
+## PR #9 merged — stable internal-signing groundwork (2026-12-04)
+- [PR #9](https://github.com/EdenP-Development/Eden-Inventory/pull/9) merged into `main` at `1195807c0d3fc025723d5b82ef76233ca65974e1` after both Linux build/unit/APK checks and macOS emulator instrumentation passed on [Actions run 47268694722](https://github.com/EdenP-Development/Eden-Inventory/actions/runs/47268694722).
+- Added manually dispatched `.github/workflows/internal-apk.yml`, an opt-in consistent internal signer in `app/build.gradle.kts`, expected certificate comparison, incrementing internal `versionCode`, and [private signing setup guide](INTERNAL_APK_SIGNING.md).
+- **Important scope:** CI passed in its ordinary runner-debug-signing mode. The separate protected-secret manual workflow remains **unconfigured and untested**; signing key/secrets and phone installation are owner-side tasks. Do not report an upgrade-safe signed APK as delivered yet.
+- Earlier phone testing APK may have different signer from future internal build. **Do not uninstall**, force-update, or clear phone app data to bypass signature mismatch. Safe migration/backup and actual in-place upgrade testing are still tracked in [Issue #7](https://github.com/EdenP-Development/Eden-Inventory/issues/7).
+- Physical JSON export/restore test still unexecuted per [Issue #5](https://github.com/EdenP-Development/Eden-Inventory/issues/5). Beta 1 remains not approved.
+
 ## PR #8 merged and stable internal signing implementation proposed (2026-12-03)
 - PR #8 merged into main at `d0a4aadebbc90e40745dc18a10154a7c7697a126` after both jobs succeeded in [Actions 47252806647](https://github.com/EdenP-Development/Eden-Inventory/actions/runs/47252806647). APK receipts now report the signing certificate SHA-256 as well as APK SHA-256.
 - Branch `ci/stable-internal-signing` introduces an **opt-in, manually triggered** dedicated internal-test APK workflow and Gradle signing configuration. Ordinary PR builds retain runner debug signing; no keystore or passwords are committed. Explicitly requires owner's private GitHub Actions secrets before it can produce a stable-signed APK.
