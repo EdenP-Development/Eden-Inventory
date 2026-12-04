@@ -46,9 +46,13 @@ class FirstUseUiTest {
             scenario.onActivity { activity ->
                 assertEquals("Eden Inventory", text(activity, "Eden Inventory").text.toString())
                 press(activity, "Shopping")
+                assertTrue(text(activity, "Shopping").isSelected)
+                assertFalse(text(activity, "Inventory").isSelected)
                 text(activity, "+ Add to list")
                 text(activity, "Your list is empty. Add milk, bread, or anything else.")
                 press(activity, "Inventory")
+                assertTrue(text(activity, "Inventory").isSelected)
+                assertFalse(text(activity, "Shopping").isSelected)
                 text(activity, "No items yet. Add your first item.")
             }
         }
