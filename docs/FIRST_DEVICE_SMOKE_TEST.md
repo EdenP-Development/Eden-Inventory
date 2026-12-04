@@ -25,9 +25,9 @@ This is for **internal debug testing only**. The app is not a released beta. Use
 8. Force-close and relaunch while offline. Confirm stored inventory quantities, entries, and names persist (active tab/list selection may reset).
 
 ## Export and restore (disposable records only)
-9. Choose **Export data**, select a safe local folder, and confirm a JSON file is written.
+9. Tap **Data & backup** → **Export data**, confirm the unencrypted-data warning, select a safe local folder, and confirm a JSON file is written.
 10. Open the file in a text viewer and confirm it includes inventory and shopping names. It is **unencrypted**; do not share files containing real data.
-11. Add a temporary item and take note of the current data. Choose **Restore data**, select the exported JSON, check preview counts, and cancel first. Confirm cancellation did not change anything.
+11. Add a temporary item and take note of the current data. Choose **Data & backup** → **Restore data**, select the exported JSON, check preview counts, and cancel first. Confirm cancellation did not change anything.
 12. Repeat restore and approve **Replace everything**. Confirm temporary changes disappear and exported entries/quantities return.
 13. Try a deliberately invalid JSON file (e.g. `{}`) and confirm restore refuses it without changing saved data.
 14. Relaunch and check the restored data again.

@@ -1,3 +1,8 @@
+## Compact backup entry — UI branch (2026-12-04)
+- Branch `ui/backup-actions-menu`: the prominent top-level Export/Restore pair is replaced with one labeled `Data & backup` button; tapping opens an Android dialog listing `Export data` and `Restore data`. Existing Android SAF file picker flows, warnings, atomic restore, database, and backup format remain unchanged.
+- Added Android first-use instrumentation asserting that `Data & backup` is enabled and the two full-width header actions no longer occupy the primary screen. **Phone accessibility, actual file picker export/restore and visual fit still require manual testing.**
+- Review and merge only after Android build/emulator CI passes. Physical export/restore [Issue #5](https://github.com/EdenP-Development/Eden-Inventory/issues/5) remains open.
+
 ## PR #13 merged — emulator in-place upgrade preserved SQLite records (2026-12-04)
 - [PR #13](https://github.com/EdenP-Development/Eden-Inventory/pull/13) merged into `main` at `6f4c06f4f476f0907292870d3c630f13713d1013` after both [Actions run 47295721023](https://github.com/EdenP-Development/Eden-Inventory/actions/runs/47295721023) jobs passed.
 - In a disposable Android emulator, `scripts/rehearse_emulator_upgrade.sh` installs a version-code-1 APK, seeds inventory quantities/minimums and checked shopping records, builds version-code-2 with the **same runner signing key**, and uses `adb install -r` followed by explicit assertions that the SQLite records survived. The test fails CI if stage assertions or in-place install fail.
