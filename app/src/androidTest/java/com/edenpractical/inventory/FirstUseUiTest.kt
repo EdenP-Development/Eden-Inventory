@@ -113,4 +113,22 @@ class FirstUseUiTest {
         }
     }
 
+    @Test fun backupActionsRemainDiscoverableWithoutTakingTwoHeaderButtons() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        context.deleteDatabase("eden_inventory.db")
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val header = text(activity, "Data & backup")
+                assertTrue("Data and backup should be an enabled button", header is Button && header.isEnabled)
+                assertFalse("Export should not occupy primary header",
+                    views(activity.window.decorView).filterIsInstance<Button>()
+                        .any { it.text.toString() == "Export data" })
+                assertFalse("Restore should not occupy primary header",
+                    views(activity.window.decorView).filterIsInstance<Button>()
+                        .any { it.text.toString() == "Restore data" })
+                press(activity, "Data & backup")
+            }
+        }
+    }
+
 }
