@@ -14,7 +14,7 @@ import sys
 
 EXPECTED_PACKAGE = "com.edenpractical.inventory"
 EXPECTED_VERSION = "0.1.0-dev"
-EXPECTED_CODE = "1"
+EXPECTED_CODE = os.environ.get("EDEN_INTERNAL_VERSION_CODE", "1")
 
 
 def tool(name: str) -> str:
@@ -65,6 +65,9 @@ def main() -> None:
     signer_digest = signer_digests.pop()
     if not re.fullmatch(r"[0-9a-f]{64}", signer_digest):
         raise RuntimeError("Invalid signer certificate SHA-256 fingerprint")
+    expected_signer = os.environ.get("EDEN_EXPECTED_SIGNER_SHA256", "").strip().lower().replace(":", "")
+    if expected_signer and signer_digest != expected_signer:
+        raise RuntimeError("APK signing certificate does not match the approved internal signer")
     with apk.open("rb") as apk_stream:
         digest = hashlib.file_digest(apk_stream, "sha256").hexdigest()
     source = os.environ.get("GITHUB_SHA", "local-unverified")

@@ -1,0 +1,58 @@
+name: Build stable-signed internal test APK
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  internal-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Configure protected internal signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.EDEN_INTERNAL_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.EDEN_INTERNAL_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.EDEN_INTERNAL_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.EDEN_INTERNAL_KEY_PASSWORD }}
+          APPROVED_FINGERPRINT: ${{ secrets.EDEN_INTERNAL_SIGNER_SHA256 }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$KEYSTORE_BASE64" || -z "$KEYSTORE_PASSWORD" || -z "$KEY_ALIAS" || -z "$KEY_PASSWORD" || -z "$APPROVED_FINGERPRINT" ]]; then
+            echo "::error::Internal signing secrets are not fully configured; no APK will be produced."
+            exit 1
+          fi
+          key_path="$RUNNER_TEMP/eden-internal-test.jks"
+          umask 077
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$key_path"
+          echo "EDEN_INTERNAL_KEYSTORE_PATH=$key_path" >> "$GITHUB_ENV"
+          echo "EDEN_INTERNAL_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "EDEN_INTERNAL_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "EDEN_INTERNAL_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
+          echo "EDEN_EXPECTED_SIGNER_SHA256=$APPROVED_FINGERPRINT" >> "$GITHUB_ENV"
+          echo "EDEN_INTERNAL_VERSION_CODE=$((100000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+      - name: Build signed debug APK and run unit tests
+        run: gradle --no-daemon :app:assembleDebug :app:testDebugUnitTest
+      - name: Verify signer, identity, version and checksum
+        run: python3 scripts/verify_debug_apk.py
+      - name: Publish internal phone-test APK and receipt
+        uses: actions/upload-artifact@v4
+        with:
+          name: eden-inventory-stable-signed-internal-apk
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            app/build/verification/apk-receipt.txt
+          if-no-files-found: error
+          retention-days: 14
+      - name: Remove temporary signing keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/eden-internal-test.jks"

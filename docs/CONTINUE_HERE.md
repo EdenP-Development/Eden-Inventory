@@ -1,3 +1,9 @@
+## PR #8 merged and stable internal signing implementation proposed (2026-12-03)
+- PR #8 merged into main at `d0a4aadebbc90e40745dc18a10154a7c7697a126` after both jobs succeeded in [Actions 47252806647](https://github.com/EdenP-Development/Eden-Inventory/actions/runs/47252806647). APK receipts now report the signing certificate SHA-256 as well as APK SHA-256.
+- Branch `ci/stable-internal-signing` introduces an **opt-in, manually triggered** dedicated internal-test APK workflow and Gradle signing configuration. Ordinary PR builds retain runner debug signing; no keystore or passwords are committed. Explicitly requires owner's private GitHub Actions secrets before it can produce a stable-signed APK.
+- [Signing setup and safe-upgrade instructions](INTERNAL_APK_SIGNING.md) include owner-side secure key creation, a failed-closed build, and saved-record upgrade acceptance. A newly created key cannot update the previous ephemeral-key APK: **do not uninstall the existing test app to force an upgrade.**
+- This branch is not proven until PR build/emulator CI runs, and protected-secret manual workflow plus data-preserving phone upgrade remain unexecuted. [Issue #7](https://github.com/EdenP-Development/Eden-Inventory/issues/7) stays open. [Issue #5](https://github.com/EdenP-Development/Eden-Inventory/issues/5) for physical export/restore remains open.
+
 ## PR #6 merged — compact shopping actions (2026-12-03)
 - Merged [PR #6](https://github.com/EdenP-Development/Eden-Inventory/pull/6) to `main`, merge commit `fdc3b6063dc5d55008cc37a1d615d623e2b79926`.
 - [Actions run 47251129138](https://github.com/EdenP-Development/Eden-Inventory/actions/runs/47251129138): Android build/APK identity checks **passed** and emulator instrumentation **passed**.
