@@ -1,3 +1,11 @@
+## PR #12 merged — signed APK compatibility preflight (2026-12-04)
+- **PR #12 merged** into `main` at `ac9deb216ef3b527bd6bf53b85b910e4b138c60e` after both jobs in [Actions run 47289371716](https://github.com/EdenP-Development/Eden-Inventory/actions/runs/47289371716) passed.
+- PR #12 reconciled the conflicts with already-merged PR #10 and includes both: six signer parsing fixtures and ten APK receipt comparison tests; the Android build and emulator checks were verified on the combined source.
+- Run `python3 scripts/compare_apk_receipts.py old-apk-receipt.txt new-apk-receipt.txt` when BOTH receipts are for builds independently proven to be the installed and candidate APKs. It checks matching package/signing certificate, increased version code and changed APK bytes. **A pass is not installation/saved-data proof**.
+- PR #11 was closed as superseded, not merged. PRs #10 and #12 are now merged.
+- Owner-controlled protected GitHub signing secrets still must be configured before the dedicated stable-signed internal workflow can run. No owner phone upgrade has occurred. Issue #7 remains OPEN and **do not uninstall current test app to bypass a signing mismatch**.
+- Physical export/restore still only visually explored; Issue #5 remains OPEN and blocks Beta 1 acceptance.
+
 ## PR #10 merged and PR #12 combined compatibility preflight (2026-12-04)
 - **PR #10 merged** into `main` at `43facf721b08cd5b911190e7754cf441f0801ba1` after both jobs in [Actions run 47282296685](https://github.com/EdenP-Development/Eden-Inventory/actions/runs/47282296685) succeeded. Six signer parser fixture tests are now in main, checked by CI.
 - PR #11 initially passed its independent build/emulator tests on [Actions run 47283230404](https://github.com/EdenP-Development/Eden-Inventory/actions/runs/47283230404) but **could not merge** because it and PR #10 edited the same Android workflow file. PR #11 was closed as superseded, not merged.
