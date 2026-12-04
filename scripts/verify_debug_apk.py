@@ -52,7 +52,7 @@ def main() -> None:
     signer_digests = {
         line.split("certificate SHA-256 digest:", 1)[1].strip().lower()
         for line in signature_details.splitlines()
-        if line.strip().startswith("Signer ")
+        if "Signer" in line.split("certificate SHA-256 digest:", 1)[0]
         and "certificate SHA-256 digest:" in line
     }
     # apksigner may label signers by number or by supported SDK range.
