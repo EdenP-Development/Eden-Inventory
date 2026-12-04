@@ -360,8 +360,10 @@ class MainActivity : Activity() {
                 setPadding(0, pad() / 2, 0, pad() / 2)
             }
             entryCard.addView(label((if (entry.checked) "✓ " else "○ ") + entry.name + " × " + entry.amount))
-            entryCard.addView(action("Edit item") { promptShoppingEntryEdit(entry) })
+            // Keep frequent actions together without consuming two full rows per item.
+            // The labels remain explicit and each action still has an Android-sized hit target.
             entryCard.addView(row(
+                action("Edit") { promptShoppingEntryEdit(entry) },
                 action(if (entry.checked) "Undo" else "Got it") {
                     store.setShoppingChecked(entry.id, !entry.checked); draw()
                 },
