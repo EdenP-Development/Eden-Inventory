@@ -1,3 +1,8 @@
+## Core backup/restore round-trip test — candidate (2026-12-04)
+- Branch `test/backup-restore-roundtrip` adds `ExportRestoreRoundTripTest.kt` for real SQLite export->modification->rejected invalid JSON (no changes)->restore->reopen persistence. It asserts multiple inventories, quantities, low thresholds, linked checked shopping entries, and removal of temporary data.
+- This is an automated database/JSON test, **not** a physical Android document-picker export/restore. Owner's manual SAF file roundtrip is still required under [Issue #5](https://github.com/EdenP-Development/Eden-Inventory/issues/5).
+- Merge only after full Android build and emulator tests are green. No runtime data/schema changes.
+
 ## PR #13 merged — emulator in-place upgrade preserved SQLite records (2026-12-04)
 - [PR #13](https://github.com/EdenP-Development/Eden-Inventory/pull/13) merged into `main` at `6f4c06f4f476f0907292870d3c630f13713d1013` after both [Actions run 47295721023](https://github.com/EdenP-Development/Eden-Inventory/actions/runs/47295721023) jobs passed.
 - In a disposable Android emulator, `scripts/rehearse_emulator_upgrade.sh` installs a version-code-1 APK, seeds inventory quantities/minimums and checked shopping records, builds version-code-2 with the **same runner signing key**, and uses `adb install -r` followed by explicit assertions that the SQLite records survived. The test fails CI if stage assertions or in-place install fail.
