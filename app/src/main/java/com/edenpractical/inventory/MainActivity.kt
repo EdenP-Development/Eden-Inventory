@@ -132,7 +132,7 @@ class MainActivity : Activity() {
             val preview = InventoryRestore.preview(text)
             AlertDialog.Builder(this)
                 .setTitle("Replace current data?")
-                .setMessage("Validated export contains ${preview.inventories} inventories, ${preview.items} items, ${preview.lists} shopping lists and ${preview.entries} shopping entries. ALL current app data will be replaced. Existing inventory links and quantities will change. This cannot be undone.")
+                .setMessage("Validated export (format v${preview.sourceVersion}) contains ${preview.inventories} inventories, ${preview.items} items, ${preview.lists} shopping lists, ${preview.entries} shopping entries, ${preview.plans} plans and ${preview.requirements} plan requirements. ${if (preview.sourceVersion == 1) "This older file contains NO plans, so restoring it will erase any newer Plans. " else ""}ALL current app data will be replaced. Existing inventory links and quantities will change. This cannot be undone.")
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton("Replace everything") { _, _ ->
                     try {
