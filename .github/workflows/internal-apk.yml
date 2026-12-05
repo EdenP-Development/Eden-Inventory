@@ -1,6 +1,10 @@
 name: Build stable-signed internal test APK
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/internal-apk-request.txt'
 
 permissions:
   contents: read
@@ -8,7 +12,7 @@ permissions:
 jobs:
   internal-apk:
     # Only the reviewed main branch can run the owner-key signing path.
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event_name == 'push')
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
