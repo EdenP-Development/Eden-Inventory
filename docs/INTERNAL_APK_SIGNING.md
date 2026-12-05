@@ -1,23 +1,21 @@
 # Stable internal APK signing — setup and upgrade procedure
 
-**Status:** Configuration groundwork only. A stable-signed APK has NOT been built or installed yet. Never uninstall the existing test app to force an upgrade.
+**Status:** Owner reports two organization secrets configured; local keystore identity verified, signed workflow and physical acceptance pending. Never uninstall the existing test app to force an upgrade.
 
 ## Why this is separate from ordinary CI
 The regular `android.yml` PR workflow uses runner-generated Android debug keys and tests compilation/emulator behavior. Fresh runners may use different keys, so those artifacts may not be compatible with the APK already installed on a phone.
 
 `internal-apk.yml` is a manually dispatched, separate workflow for an internal-test-only signing identity. It never publishes to app stores, never commits a private key, and refuses to build if secrets are missing.
 
-## One-time owner-side setup (use TUBER)
-1. First check the organization/repository secret names and owner-controlled vault for an existing Inventory internal key; recover and verify it if present. Only if no dedicated identity was established, create a *new dedicated internal-testing keystore* on a secure computer outside the repository with `keytool -genkeypair -v -keystore eden-internal-test.jks -alias eden-internal-test -keyalg RSA -keysize 3072 -validity 3650`. Use strong, distinct passwords and keep the original in an encrypted owner vault, credentials in a password manager and an independent encrypted recovery copy. Restore each separately and confirm original certificate plus private-key signing operation on a disposable fixture before persistent distribution. **Do not upload the keystore, passwords, or raw Base64 output to chat or a Git commit.**
-2. Obtain its certificate SHA-256 using `keytool -list -v -keystore eden-internal-test.jks -alias eden-internal-test`; identify the SHA256 fingerprint. This public certificate fingerprint is not the private key.
-3. Base64-encode the **file bytes** locally without line breaks (PowerShell: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("eden-internal-test.jks"))`), then privately set the following five [organization Actions secrets](https://github.com/organizations/EdenP-Development/settings/secrets/actions), using **Selected repositories → Eden-Inventory only** for each. Check [repository Actions secrets](https://github.com/EdenP-Development/Eden-Inventory/settings/secrets/actions) for availability and conflicting same-name overrides. Do not overwrite or delete existing credentials until their identity and use are understood. The workflow already consumes these names:
-   - `EDEN_INTERNAL_KEYSTORE_BASE64` — Base64-encoded keystore bytes
-   - `EDEN_INTERNAL_KEYSTORE_PASSWORD` — store password
-   - `EDEN_INTERNAL_KEY_ALIAS` — `eden-internal-test` (or your chosen alias)
-   - `EDEN_INTERNAL_KEY_PASSWORD` — key password
-   - `EDEN_INTERNAL_SIGNER_SHA256` — expected SHA-256 certificate fingerprint
-4. In GitHub Actions, run **Build stable-signed internal test APK** via manual **Run workflow**, selecting **`main` only**. The signing job now refuses to run on a different Git ref. Keep `main` protected through normal review and CI checks; the workflow's branch check does not protect against an authorized contributor changing workflow code or accessing repository secrets. The workflow fails closed if any secret is absent, builds and unit-tests the APK, verifies its signer and identity, and uploads the ZIP containing an APK and receipt.
-5. Dispatch two separate runs (not a rerun of the same run number), download both original ZIPs and receipts, verify exact APK bytes, signer, package, increasing version code and source, and preserve the archives independently of expiring Actions storage. Retain a secure copy of the keystore. **A new key is not interchangeable with an old key**, even if the package name is identical. Only the owner should manage the secrets and encrypted backup.
+## One-time owner-side setup
+Use the dedicated Inventory PKCS12 keystore with alias `eden-inventory-internal` and a single password for store and key. Do not regenerate an established identity. Owner reported both organization secrets created on 2026-12-05; actual workflow access remains unverified.
+
+- `EDEN_INVENTORY_INTERNAL_KEYSTORE_BASE64` — encoded original keystore bytes.
+- `EDEN_INVENTORY_INTERNAL_KEYSTORE_PASSWORD` — store and key password.
+
+Configure at [organization Actions secrets](https://github.com/organizations/EdenP-Development/settings/secrets/actions), selected repositories: Eden-Inventory only. No separate alias, key password or fingerprint secrets needed. The workflow pins public certificate SHA-256 `7ee0cdd5f36d25f88dfa8762bb714f817de27d80da44bd4bde540b8919c066e3`. The alias is fixed in the workflow. Keep private values out of Git and logs; owner retains the encrypted original and independent encrypted recovery copy. Credential delivery occurred through conversation attachments; treat this as internal-only, not production custody. Independent owner recovery remains pending.
+
+Run **Build stable-signed internal test APK** on main twice as separate workflow runs; verify exact APK bytes, receipt, package, signer, source and increasing version code, and preserve original ZIPs independently of expiring Actions storage. Do not distribute as a persistent test build until required recovery and signing checks pass. Ordinary PR CI remains disposable.
 
 ## Compare two build receipts before installing
 After both internal builds are verified, retain their `apk-receipt.txt` files locally. Run:
