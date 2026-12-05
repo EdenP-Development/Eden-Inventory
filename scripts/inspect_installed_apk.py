@@ -51,16 +51,38 @@ def observed_receipt(apk: Path, badging: str, signer_output: str) -> dict[str, s
     }
 
 
+
+def check_apk_matches_receipt(observed: dict[str, str], receipt: dict[str, str]) -> None:
+    # Metadata in a text receipt is not proof that the downloaded APK is that build.
+    for field in ("package", "version_code", "sha256_apk", "sha256_signer_certificate"):
+        if observed[field].lower() != receipt[field].lower():
+            raise ValueError(f"Candidate APK does not match its receipt: {field}")
+    if "version_name" in receipt and observed["version_name"] != receipt["version_name"]:
+        raise ValueError("Candidate APK does not match its receipt: version_name")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("candidate_receipt", type=Path,
                         help="The verified candidate APK's apk-receipt.txt")
+    parser.add_argument("candidate_apk", type=Path,
+                        help="The actual, extracted candidate APK file; required")
     parser.add_argument("--installed-receipt", type=Path,
                         help="Optional receipt for the APK believed to be on the phone")
     parser.add_argument("--serial", help="Target adb device serial; required with multiple devices")
     args = parser.parse_args()
     try:
         candidate = parse_receipt(args.candidate_receipt.read_text(encoding="utf-8"))
+        if not args.candidate_apk.is_file() or args.candidate_apk.stat().st_size == 0:
+            raise ValueError("Candidate APK missing or empty")
+        def sdk(*parts: str) -> str:
+            return subprocess.run(parts, check=True, text=True, capture_output=True).stdout.strip()
+        candidate_observed = observed_receipt(
+            args.candidate_apk,
+            sdk(tool("aapt"), "dump", "badging", str(args.candidate_apk)),
+            sdk(tool("apksigner"), "verify", "--verbose", "--print-certs", str(args.candidate_apk)),
+        )
+        check_apk_matches_receipt(candidate_observed, candidate)
         args_adb = ["adb"] + (["-s", args.serial] if args.serial else [])
         def run(*parts: str) -> str:
             return subprocess.run(parts, check=True, text=True, capture_output=True).stdout.strip()
@@ -80,7 +102,7 @@ def main() -> int:
             for field in ("package", "version_code", "sha256_apk", "sha256_signer_certificate"):
                 if observed[field].lower() != prior[field].lower():
                     raise ValueError(f"Installed APK does not match alleged old receipt: {field}")
-        issues = compare(observed, candidate)
+        issues = compare(observed, candidate_observed)
         print(f"Installed package: {observed['package']}")
         print(f"Installed versionCode: {observed['version_code']}")
         print(f"Installed signer SHA-256: {observed['sha256_signer_certificate']}")
@@ -89,7 +111,7 @@ def main() -> int:
             print("BLOCKED: " + issue, file=sys.stderr)
         if issues:
             return 1
-        print("PREFLIGHT PASSED: installed APK signer/package compatible and candidate versionCode higher.")
+        print("PREFLIGHT PASSED: both APK binaries independently checked; candidate matches receipt and upgrade metadata is compatible.")
         print("No APK was installed. This does not prove saved-data preservation or device upgrade success.")
         return 0
     except (OSError, ValueError, RuntimeError, UnicodeError, subprocess.CalledProcessError) as error:
