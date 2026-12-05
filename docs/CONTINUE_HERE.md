@@ -1,3 +1,9 @@
+## INV-B1-02 — Two-secret signing alignment (2026-12-05)
+- Owner confirms both Inventory-specific organization secrets created: EDEN_INVENTORY_INTERNAL_KEYSTORE_BASE64 and EDEN_INVENTORY_INTERNAL_KEYSTORE_PASSWORD. Scope intended Eden-Inventory only; actual GitHub access not independently inspected.
+- Original generated PKCS12 keystore and supplied Base64 bytes matched; password opened the keystore and alias eden-inventory-internal was verified. Public certificate SHA-256: 7ee0cdd5f36d25f88dfa8762bb714f817de27d80da44bd4bde540b8919c066e3. Credential delivery through conversation attachments is an internal-only custody limitation; independent encrypted owner recovery not yet verified.
+- Workflow now references the two secrets, fixed alias, same store/key password and pinned public certificate. Gradle environment contract unchanged. Main-only manual signing preserved. This supersedes earlier five-secret instructions; no runtime feature changes.
+- Next merge reviewed PR #23 after exact-head CI, then manually dispatch stable signing on main twice. Keep #5/#7 open; no handset changes or public release. ChatGPT/GitHub primary; Work if necessary; Codex only as owner-approved last resort.
+
 ## INV-B1-02 — Organization signing setup checkpoint (2026-12-05)
 - Reviewed Codex's original artifact evidence below; three historical code-1 CI APKs have different signers. No repeat local inspection needed. Installed handset identity is still unknown.
 - Use organization Actions secrets restricted to Eden-Inventory only, following the updated signing guide on this branch. The existing manual workflow already references the five expected names; no workflow/runtime changes required for organization scope. Connector cannot enumerate secret names or dispatch a new run; owner must confirm availability/overrides and configure values privately. Neither absence nor setup is independently verified.
