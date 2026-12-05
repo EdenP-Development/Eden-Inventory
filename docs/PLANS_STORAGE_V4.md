@@ -1,6 +1,6 @@
 # Eden Inventory Plans — SQLite v4 storage slice
 
-**Status:** internal storage foundation only. No Plans screen or plan data import/export is exposed yet.
+**Status:** stacked with a proposed JSON v2 export/restore update. No Plans screen is exposed yet; both PRs require green CI before merge.
 
 ## Why this migration is separate
 The existing Android database is schema v3, and the shipping JSON export format is v1. A new feature must not expose user-created Plans before backup/restore can faithfully preserve them.
@@ -14,8 +14,8 @@ This slice adds two tables in a **non-destructive v3→v4 migration**: `plans` a
 - No implicit unit conversions; require explicit compatibility before displaying Ready.
 
 ## Critical follow-on before allowing real Plans
-1. Add JSON export format v2 that includes both tables and preserves IDs/links, and restore format v1 compatibility (legacy snapshots restore with no plans).
-2. Add atomic v2 restore validation and bad-input/no-loss migration tests.
+1. Add JSON export format v2 that includes both tables and preserves IDs/links, and restore format v1 compatibility (legacy snapshots restore with no plans). **Implemented in dependent branch, pending Android CI verification.**
+2. Add atomic v2 restore validation and bad-input/no-loss migration tests. **Added in dependent branch, pending CI.**
 3. Add save/edit/delete Plans UI and tests only **after** JSON round-trip coverage is green.
 4. Connect unit-aware availability, explain missing/incompatible units, and add shortages to shopping **on explicit request**.
 5. Run actual device backup/restore and upgrade checks as part of the major owner playtest.
