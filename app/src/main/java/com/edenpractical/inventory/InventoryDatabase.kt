@@ -9,8 +9,10 @@ data class Inventory(val id: Long, val name: String)
 data class StockItem(val id: Long, val inventoryId: Long, val name: String, val quantity: Int, val minimum: Int)
 data class ShoppingList(val id: Long, val name: String)
 data class ShoppingEntry(val id: Long, val listId: Long, val name: String, val checked: Boolean, val amount: Int, val itemId: Long?)
+data class SavedPlan(val id: Long, val inventoryId: Long, val name: String, val kind: String)
+data class SavedPlanRequirement(val id: Long, val planId: Long, val itemId: Long?, val name: String, val amount: Int, val unit: String)
 
-class InventoryDatabase(context: Context) : SQLiteOpenHelper(context, "eden_inventory.db", null, 3) {
+class InventoryDatabase(context: Context) : SQLiteOpenHelper(context, "eden_inventory.db", null, 4) {
     override fun onConfigure(db: SQLiteDatabase) {
         db.setForeignKeyConstraintsEnabled(true)
     }
@@ -22,10 +24,12 @@ class InventoryDatabase(context: Context) : SQLiteOpenHelper(context, "eden_inve
         db.execSQL("INSERT INTO shopping_lists(id,name) VALUES (1, 'Shopping List')")
         db.execSQL("CREATE TABLE shopping (id INTEGER PRIMARY KEY AUTOINCREMENT, list_id INTEGER NOT NULL REFERENCES shopping_lists(id) ON DELETE CASCADE, name TEXT NOT NULL CHECK(length(trim(name)) > 0), checked INTEGER NOT NULL DEFAULT 0 CHECK(checked IN (0,1)), amount INTEGER NOT NULL DEFAULT 1 CHECK(amount > 0), item_id INTEGER REFERENCES items(id) ON DELETE SET NULL)")
         db.execSQL("INSERT INTO inventories(name) VALUES ('My Inventory')")
+        db.execSQL("CREATE TABLE plans (id INTEGER PRIMARY KEY AUTOINCREMENT, inventory_id INTEGER NOT NULL REFERENCES inventories(id) ON DELETE CASCADE, name TEXT NOT NULL CHECK(length(trim(name)) BETWEEN 1 AND 100), kind TEXT NOT NULL CHECK(kind IN ('recipe','build','kit','plan')))")
+        db.execSQL("CREATE TABLE plan_requirements (id INTEGER PRIMARY KEY AUTOINCREMENT, plan_id INTEGER NOT NULL REFERENCES plans(id) ON DELETE CASCADE, item_id INTEGER REFERENCES items(id) ON DELETE SET NULL, name TEXT NOT NULL CHECK(length(trim(name)) BETWEEN 1 AND 100), amount INTEGER NOT NULL CHECK(amount > 0), unit TEXT NOT NULL CHECK(length(trim(unit)) BETWEEN 1 AND 20))")
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        if (oldVersion < 1 || oldVersion > 3 || newVersion != 3) throw IllegalStateException("Unsupported migration $oldVersion -> $newVersion")
+        if (oldVersion < 1 || oldVersion > 3 || newVersion != 4) throw IllegalStateException("Unsupported migration $oldVersion -> $newVersion")
         if (oldVersion == 1) {
             // SQLiteOpenHelper wraps onUpgrade in a transaction.
             db.execSQL("CREATE TABLE shopping_lists (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL CHECK(length(trim(name)) > 0))")
@@ -39,7 +43,77 @@ class InventoryDatabase(context: Context) : SQLiteOpenHelper(context, "eden_inve
             db.execSQL("ALTER TABLE shopping ADD COLUMN amount INTEGER NOT NULL DEFAULT 1 CHECK(amount > 0)")
             db.execSQL("ALTER TABLE shopping ADD COLUMN item_id INTEGER REFERENCES items(id) ON DELETE SET NULL")
         }
+        if (oldVersion < 4) {
+        db.execSQL("CREATE TABLE plans (id INTEGER PRIMARY KEY AUTOINCREMENT, inventory_id INTEGER NOT NULL REFERENCES inventories(id) ON DELETE CASCADE, name TEXT NOT NULL CHECK(length(trim(name)) BETWEEN 1 AND 100), kind TEXT NOT NULL CHECK(kind IN ('recipe','build','kit','plan')))")
+        db.execSQL("CREATE TABLE plan_requirements (id INTEGER PRIMARY KEY AUTOINCREMENT, plan_id INTEGER NOT NULL REFERENCES plans(id) ON DELETE CASCADE, item_id INTEGER REFERENCES items(id) ON DELETE SET NULL, name TEXT NOT NULL CHECK(length(trim(name)) BETWEEN 1 AND 100), amount INTEGER NOT NULL CHECK(amount > 0), unit TEXT NOT NULL CHECK(length(trim(unit)) BETWEEN 1 AND 20))")
+        }
     }
+
+    /** Plans are isolated to one inventory, but missing linked items remain named requirements. */
+    fun plans(inventoryId: Long): List<SavedPlan> = readableDatabase.rawQuery(
+        "SELECT id,inventory_id,name,kind FROM plans WHERE inventory_id=? ORDER BY id",
+        arrayOf(inventoryId.toString())
+    ).use { cursor ->
+        buildList { while (cursor.moveToNext()) {
+            add(SavedPlan(cursor.getLong(0), cursor.getLong(1), cursor.getString(2), cursor.getString(3)))
+        } }
+    }
+
+    fun addPlan(inventoryId: Long, name: String, kind: String): Long {
+        val value = name.trim()
+        require(value.isNotEmpty() && value.length <= 100 && kind in setOf("recipe", "build", "kit", "plan"))
+        return writableDatabase.insertOrThrow("plans", null, ContentValues().apply {
+            put("inventory_id", inventoryId); put("name", value); put("kind", kind)
+        })
+    }
+
+    fun editPlan(planId: Long, inventoryId: Long, name: String, kind: String): Boolean {
+        val value = name.trim()
+        require(value.isNotEmpty() && value.length <= 100 && kind in setOf("recipe", "build", "kit", "plan"))
+        return writableDatabase.update("plans", ContentValues().apply {
+            put("name", value); put("kind", kind)
+        }, "id=? AND inventory_id=?", arrayOf(planId.toString(), inventoryId.toString())) == 1
+    }
+
+    fun removePlan(planId: Long, inventoryId: Long): Boolean =
+        writableDatabase.delete("plans", "id=? AND inventory_id=?",
+            arrayOf(planId.toString(), inventoryId.toString())) == 1
+
+    fun planRequirements(planId: Long): List<SavedPlanRequirement> = readableDatabase.rawQuery(
+        "SELECT id,plan_id,item_id,name,amount,unit FROM plan_requirements WHERE plan_id=? ORDER BY id",
+        arrayOf(planId.toString())
+    ).use { cursor ->
+        buildList { while (cursor.moveToNext()) {
+            add(SavedPlanRequirement(cursor.getLong(0), cursor.getLong(1),
+                if (cursor.isNull(2)) null else cursor.getLong(2),
+                cursor.getString(3), cursor.getInt(4), cursor.getString(5)))
+        } }
+    }
+
+    fun addPlanRequirement(planId: Long, name: String, amount: Int, unit: String, itemId: Long? = null): Long {
+        val cleanName = name.trim()
+        val cleanUnit = unit.trim().lowercase()
+        require(cleanName.isNotEmpty() && cleanName.length <= 100 && amount > 0)
+        require(Regex("[a-z][a-z0-9_-]{0,19}").matches(cleanUnit)) { "Invalid requirement unit" }
+        val db = writableDatabase
+        // A plan must not link to an item outside its selected inventory.
+        if (itemId != null) {
+            val valid = db.rawQuery(
+                "SELECT 1 FROM items i INNER JOIN plans p ON p.inventory_id=i.inventory_id WHERE i.id=? AND p.id=?",
+                arrayOf(itemId.toString(), planId.toString())
+            ).use { it.moveToFirst() }
+            require(valid) { "Linked item is not part of this plan's inventory" }
+        }
+        return db.insertOrThrow("plan_requirements", null, ContentValues().apply {
+            put("plan_id", planId); put("name", cleanName)
+            put("amount", amount); put("unit", cleanUnit)
+            if (itemId != null) put("item_id", itemId)
+        })
+    }
+
+    fun removePlanRequirement(requirementId: Long, planId: Long): Boolean =
+        writableDatabase.delete("plan_requirements", "id=? AND plan_id=?",
+            arrayOf(requirementId.toString(), planId.toString())) == 1
 
     fun inventories(): List<Inventory> = readableDatabase.rawQuery(
         "SELECT id,name FROM inventories ORDER BY id", null
