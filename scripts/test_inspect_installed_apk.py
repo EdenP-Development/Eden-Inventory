@@ -6,7 +6,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from inspect_installed_apk import installed_base_path, package_identity, observed_receipt
+from inspect_installed_apk import installed_base_path, package_identity, observed_receipt, check_apk_matches_receipt
 from compare_apk_receipts import compare
 
 CERT = "f" * 64
@@ -53,6 +53,33 @@ class InstalledIdentityTests(unittest.TestCase):
             )
             self.assertEqual(hashlib.sha256(b"test APK binary").hexdigest(), seen["sha256_apk"])
             self.assertEqual(CERT, seen["sha256_signer_certificate"])
+
+    def test_candidate_bytes_match_receipt(self):
+        metadata = {"package": "com.edenpractical.inventory", "version_code": "2",
+                    "version_name": "0.1.0-dev", "sha256_apk": "a" * 64,
+                    "sha256_signer_certificate": CERT}
+        check_apk_matches_receipt(metadata, dict(metadata, signature_verification="passed"))
+
+    def test_candidate_checksum_mismatch_blocks(self):
+        metadata = {"package": "com.edenpractical.inventory", "version_code": "2",
+                    "version_name": "0.1.0-dev", "sha256_apk": "a" * 64,
+                    "sha256_signer_certificate": CERT}
+        with self.assertRaisesRegex(ValueError, "sha256_apk"):
+            check_apk_matches_receipt(metadata, dict(metadata, sha256_apk="b" * 64))
+
+    def test_candidate_signer_mismatch_blocks(self):
+        metadata = {"package": "com.edenpractical.inventory", "version_code": "2",
+                    "version_name": "0.1.0-dev", "sha256_apk": "a" * 64,
+                    "sha256_signer_certificate": CERT}
+        with self.assertRaisesRegex(ValueError, "sha256_signer_certificate"):
+            check_apk_matches_receipt(metadata, dict(metadata, sha256_signer_certificate="b" * 64))
+
+    def test_candidate_version_mismatch_blocks(self):
+        metadata = {"package": "com.edenpractical.inventory", "version_code": "2",
+                    "version_name": "0.1.0-dev", "sha256_apk": "a" * 64,
+                    "sha256_signer_certificate": CERT}
+        with self.assertRaisesRegex(ValueError, "version_code"):
+            check_apk_matches_receipt(metadata, dict(metadata, version_code="3"))
 
     def test_signer_mismatch_blocks_upgrade(self):
         old = {"package": "com.edenpractical.inventory", "version_code": "1",
