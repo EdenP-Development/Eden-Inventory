@@ -4,7 +4,7 @@ An adaptable, local-first inventory and shopping-list application concept from E
 
 Track supplies and quantities, make quick shopping lists, and eventually compare saved **plans** (recipes, woodworking builds or supply kits) against what is on hand. One flexible foundation for household, workshop and small-business use, with optional templates rather than fixed editions.
 
-**Status:** INV-01 source foundation committed. Native Android UI and SQLite-backed inventory/named shopping list code are present, including quantities, linked restock, safe reusable copies and versioned migrations; GitHub Actions Android build and emulator tests **passed**; physical-phone usability, manual backup/restore verification, and release readiness remain **unconfirmed**. Not a public release.
+**Status (2026-12-05):** Android inventory, shopping lists, SQLite migrations, JSON export/restore, and same-key emulator upgrade regression checks are implemented. PR #18 merged after [successful Android CI](https://github.com/EdenP-Development/Eden-Inventory/actions/runs/47495983132), adding independent candidate APK verification to the read-only installed APK preflight. Stable internal signing, physical phone upgrade and file-picker backup/restore acceptance remain pending. Beta 1 is not approved.
 
 - [Android foundation and test workflow](.github/workflows/android.yml)
 - [Concept of Operations (CONOPS)](docs/CONOPS.md)
@@ -22,7 +22,7 @@ JSON export and replace-all restore are source-implemented with input validation
 - `python3 scripts/verify_shopping_migration.py` — SQL migration rehearsal (does not use Android SQLiteOpenHelper).
 - `python3 scripts/verify_list_reuse.py` — shopping-list copy isolation.
 - `bash scripts/verify_core_kotlin.sh` — compiles and exercises portable Kotlin stock/plan rules (requires Java + `kotlinc` on PATH).
-- Android build and instrumented tests: see [GitHub Actions](https://github.com/EdenP-Development/Eden-Inventory/actions), whose actual successful run is **not yet confirmed**.
+- Android build and instrumented tests: see [GitHub Actions](https://github.com/EdenP-Development/Eden-Inventory/actions), including the successful PR #18 run linked above.
 
 Passing portable checks is not an APK acceptance or release gate.
 
