@@ -1,3 +1,10 @@
+## Strategy pivot — full-feature candidate, one major owner playtest (2026-12-05)
+- Owner explicitly chose to **continue broad personal app development before one coordinated major playtest**, then ruthlessly keep/fix/change/cut/defer based on actual use. This supersedes the near-term small Beta 1 candidate push, **not** automated CI or data-preservation gates.
+- New [Major Playtest Campaign](MAJOR_PLAYTEST_CAMPAIGN.md) is the development and owner-acceptance contract: small continuously tested PRs; FC-01–FC-07 scope with plan/recipe/build/kit creation, explicit readiness, shortages-to-shopping, usability, and recovery; one multi-session owner campaign with prioritized defect triage and retests.
+- **Next build slice:** INV-04 Plans persistence/editing + unit-aware readiness and shopping-shortage integration. The current `PlanAvailability.kt` is a calculation-only engine; do not pretend plans are already in the UI or database.
+- Still outstanding: stable internal signing secrets and cross-run signed series; physical backup/restore and identity/upgrade acceptance. Preserve existing phone install; **do not uninstall/clear it** for the campaign. No Beta 1 release authorization.
+- Keep cloud accounts, business sync, QR/photos, noisy notifications, automatic stock detection and elaborate meal calendars out of the pre-campaign critical path unless findings justify them.
+
 ## PR #18 merged — candidate APK integrity preflight (2026-12-05)
 - [PR #18](https://github.com/EdenP-Development/Eden-Inventory/pull/18) **merged** into `main` at `87357069390375296943e16532ba9cdbcb7ad1e9` after both Android build/test and emulator jobs passed in [Actions run 47495983132](https://github.com/EdenP-Development/Eden-Inventory/actions/runs/47495983132).
 - Preflight `scripts/inspect_installed_apk.py` now requires **both** the candidate receipt and actual downloaded APK, validates the APK's exact package/version/signing certificate/hash against its receipt, and compares against the APK actually installed on the phone (ADB read-only). Its new unit tests passed in CI.
