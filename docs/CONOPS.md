@@ -40,9 +40,12 @@ User entry -> validated local records -> stock/readiness calculations -> shoppin
 
 ## Operational stages
 - **Prototype:** individual local Android device; manual entry, inventory and shopping.
-- **Personal beta:** robust item edits, named lists, recovery and reliable plan calculations.
+- **Full personal candidate:** robust item edits and named lists, recovery, saved recipes/builds/kits, unit-aware readiness and explicit shortage-to-shopping actions. Build in small verified slices before a coordinated multi-session owner playtest; fix or cut on evidence before Beta 1.
 - **Extended personal:** reminders, reusable templates, photos, spending summaries and optional scans.
 - **Business evaluation:** separately validated local sharing, roles, exports, audit, concurrent edits and support obligations.
+
+## Current owner playtest strategy (2026-12-05)
+Build out a useful, broader personal candidate before one coordinated major owner playtest, then triage findings to keep/fix/change/cut/defer. Continue incremental CI checks and preservation-safe migrations while building. See [Major Playtest Campaign](MAJOR_PLAYTEST_CAMPAIGN.md). This is not authorization to bypass physical backup, signing, upgrade or privacy acceptance gates.
 
 ## Reference and change policy
 [App Bible](APP_BIBLE.md) governs concepts; [Roadmap](ROADMAP.md) tracks priorities and evidence; [handoff](CONTINUE_HERE.md) reflects actual source/test status. Material changes should be updated here, not written as invented completion. Follow Eden Development Standards and the Ten Principles of Eden.
