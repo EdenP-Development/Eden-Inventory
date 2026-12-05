@@ -6,22 +6,31 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** Validated in-memory representation of one versioned export. */
-data class RestorePreview(val inventories: Int, val items: Int, val lists: Int, val entries: Int)
+data class RestorePreview(
+    val inventories: Int, val items: Int, val lists: Int, val entries: Int,
+    val plans: Int = 0, val requirements: Int = 0, val sourceVersion: Int = 2
+)
 private data class InventoryRow(val id: Long, val name: String)
 private data class ItemRow(val id: Long, val inventoryId: Long, val name: String, val quantity: Int, val minimum: Int)
 private data class ListRow(val id: Long, val name: String)
 private data class EntryRow(val id: Long, val listId: Long, val name: String, val checked: Int, val amount: Int, val itemId: Long?)
+private data class PlanRow(val id: Long, val inventoryId: Long, val name: String, val kind: String)
+private data class PlanRequirementRow(val id: Long, val planId: Long, val itemId: Long?, val name: String, val amount: Int, val unit: String)
 private data class ParsedSnapshot(
     val inventories: List<InventoryRow>,
     val items: List<ItemRow>,
     val lists: List<ListRow>,
-    val entries: List<EntryRow>
+    val entries: List<EntryRow>,
+    val plans: List<PlanRow>,
+    val requirements: List<PlanRequirementRow>,
+    val sourceVersion: Int
 ) {
-    fun preview() = RestorePreview(inventories.size, items.size, lists.size, entries.size)
+    fun preview() = RestorePreview(inventories.size, items.size, lists.size, entries.size,
+        plans.size, requirements.size, sourceVersion)
 }
 
 /**
- * Version 1 snapshot restore.
+ * Version 1/2 snapshot restore (v1 imports no plans; v2 preserves them).
  * Validation is completed before ANY writes. Replacement happens in one SQLite transaction,
  * with foreign keys enabled; a failure rolls back all changes.
  * Does NOT merge data and does NOT change database schema version.
@@ -40,7 +49,7 @@ object InventoryRestore {
         db.beginTransaction()
         try {
             // Children before parents; use explicit IDs to preserve references.
-            for (table in listOf("shopping", "items", "shopping_lists", "inventories")) {
+            for (table in listOf("plan_requirements", "plans", "shopping", "items", "shopping_lists", "inventories")) {
                 db.delete(table, null, null)
             }
             for (inv in data.inventories) db.insertOrThrow("inventories", null, ContentValues().apply {
@@ -58,6 +67,15 @@ object InventoryRestore {
                 put("checked", entry.checked); put("amount", entry.amount)
                 if (entry.itemId != null) put("item_id", entry.itemId)
             })
+            for (plan in data.plans) db.insertOrThrow("plans", null, ContentValues().apply {
+                put("id", plan.id); put("inventory_id", plan.inventoryId)
+                put("name", plan.name); put("kind", plan.kind)
+            })
+            for (req in data.requirements) db.insertOrThrow("plan_requirements", null, ContentValues().apply {
+                put("id", req.id); put("plan_id", req.planId); put("name", req.name)
+                put("amount", req.amount); put("unit", req.unit)
+                if (req.itemId != null) put("item_id", req.itemId)
+            })
             // Defensive FK verification (in addition to enabled FK enforcement).
             db.rawQuery("PRAGMA foreign_key_check", null).use {
                 check(!it.moveToFirst()) { "Restored database contains invalid references" }
@@ -73,9 +91,8 @@ object InventoryRestore {
         require(text.isNotEmpty() && text.length <= MAX_CHARS) { "Invalid or oversized file" }
         val root = JSONObject(text)
         require(root.optString("format") == InventoryExport.FORMAT) { "Not an Eden Inventory export" }
-        require(root.has("version") && number(root, "version", 1, Int.MAX_VALUE.toLong()) == InventoryExport.VERSION.toLong()) {
-            "Unsupported export version"
-        }
+        require(root.has("version")) { "Missing export version" }
+        val version = number(root, "version", 1, InventoryExport.VERSION.toLong()).toInt()
 
         val inventories = array(root, "inventories").map { row ->
             InventoryRow(number(row, "id", 1, Long.MAX_VALUE), name(row))
@@ -98,10 +115,29 @@ object InventoryRestore {
                 } else number(row, "item_id", 1, Long.MAX_VALUE))
         }
 
+        val plans = if (version == 2) array(root, "plans").map { row ->
+            val kind = row.opt("kind")
+            require(kind is String && kind in setOf("recipe", "build", "kit", "plan")) { "Invalid plan kind" }
+            PlanRow(number(row, "id", 1, Long.MAX_VALUE),
+                number(row, "inventory_id", 1, Long.MAX_VALUE), name(row), kind)
+        } else emptyList()
+        val requirements = if (version == 2) array(root, "plan_requirements").map { row ->
+            val unit = row.opt("unit")
+            require(unit is String && Regex("[a-z][a-z0-9_-]{0,19}").matches(unit)) { "Invalid requirement unit" }
+            val linked = if (row.isNull("item_id")) {
+                require(row.has("item_id")) { "Missing plan item_id" }
+                null
+            } else number(row, "item_id", 1, Long.MAX_VALUE)
+            PlanRequirementRow(number(row, "id", 1, Long.MAX_VALUE),
+                number(row, "plan_id", 1, Long.MAX_VALUE), linked, name(row),
+                number(row, "amount", 1, Int.MAX_VALUE.toLong()).toInt(), unit)
+        } else emptyList()
+
         require(inventories.isNotEmpty() && lists.isNotEmpty()) { "Export needs an inventory and shopping list" }
         fun unique(ids: List<Long>) = ids.size == ids.toSet().size
         require(unique(inventories.map { it.id }) && unique(items.map { it.id }) &&
-            unique(lists.map { it.id }) && unique(entries.map { it.id })) { "Duplicate record IDs" }
+            unique(lists.map { it.id }) && unique(entries.map { it.id }) &&
+            unique(plans.map { it.id }) && unique(requirements.map { it.id })) { "Duplicate record IDs" }
         val inventoryIds = inventories.map { it.id }.toHashSet()
         val itemIds = items.map { it.id }.toHashSet()
         val listIds = lists.map { it.id }.toHashSet()
@@ -109,7 +145,15 @@ object InventoryRestore {
         require(entries.all { it.listId in listIds && (it.itemId == null || it.itemId in itemIds) }) {
             "Shopping entry references missing item/list"
         }
-        return ParsedSnapshot(inventories, items, lists, entries)
+        val plansById = plans.associateBy { it.id }
+        val itemsById = items.associateBy { it.id }
+        require(plans.all { it.inventoryId in inventoryIds }) { "Plan references unknown inventory" }
+        require(requirements.all { req ->
+            val plan = plansById[req.planId] ?: return@all false
+            val item = if (req.itemId == null) null else itemsById[req.itemId]
+            req.itemId == null || (item != null && item.inventoryId == plan.inventoryId)
+        }) { "Requirement references invalid plan or cross-inventory item" }
+        return ParsedSnapshot(inventories, items, lists, entries, plans, requirements, version)
     }
 
     private fun name(row: JSONObject): String {
