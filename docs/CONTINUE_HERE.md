@@ -1,3 +1,6 @@
+## INV-B1-03 — Explicit build requests (2026-12-05)
+Owner approved removing manual build clicks. A reviewed change to `.github/internal-apk-request.txt` on main requests one internal APK; ordinary commits and PRs do not trigger signing. Manual dispatch remains supported. Main-only signing, two secrets, pinned certificate, version numbering, tests and receipt remain unchanged. The first request is included in this PR; a second distinct request follows successful verification. No public release or physical acceptance implied. Independent encrypted recovery remains pending.
+
 ## INV-B1-02 — Two-secret signing alignment (2026-12-05)
 - Owner confirms both Inventory-specific organization secrets created: EDEN_INVENTORY_INTERNAL_KEYSTORE_BASE64 and EDEN_INVENTORY_INTERNAL_KEYSTORE_PASSWORD. Scope intended Eden-Inventory only; actual GitHub access not independently inspected.
 - Original generated PKCS12 keystore and supplied Base64 bytes matched; password opened the keystore and alias eden-inventory-internal was verified. Public certificate SHA-256: 7ee0cdd5f36d25f88dfa8762bb714f817de27d80da44bd4bde540b8919c066e3. Credential delivery through conversation attachments is an internal-only custody limitation; independent encrypted owner recovery not yet verified.
