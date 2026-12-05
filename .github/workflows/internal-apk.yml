@@ -22,14 +22,13 @@ jobs:
           gradle-version: '8.9'
       - name: Configure protected internal signing
         env:
-          KEYSTORE_BASE64: ${{ secrets.EDEN_INTERNAL_KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.EDEN_INTERNAL_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.EDEN_INTERNAL_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.EDEN_INTERNAL_KEY_PASSWORD }}
-          APPROVED_FINGERPRINT: ${{ secrets.EDEN_INTERNAL_SIGNER_SHA256 }}
+          KEYSTORE_BASE64: ${{ secrets.EDEN_INVENTORY_INTERNAL_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.EDEN_INVENTORY_INTERNAL_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: eden-inventory-internal
+          APPROVED_FINGERPRINT: '7ee0cdd5f36d25f88dfa8762bb714f817de27d80da44bd4bde540b8919c066e3'
         run: |
           set -euo pipefail
-          if [[ -z "$KEYSTORE_BASE64" || -z "$KEYSTORE_PASSWORD" || -z "$KEY_ALIAS" || -z "$KEY_PASSWORD" || -z "$APPROVED_FINGERPRINT" ]]; then
+          if [[ -z "$KEYSTORE_BASE64" || -z "$KEYSTORE_PASSWORD" || -z "$KEY_ALIAS" || -z "$APPROVED_FINGERPRINT" ]]; then
             echo "::error::Internal signing secrets are not fully configured; no APK will be produced."
             exit 1
           fi
@@ -39,7 +38,7 @@ jobs:
           echo "EDEN_INTERNAL_KEYSTORE_PATH=$key_path" >> "$GITHUB_ENV"
           echo "EDEN_INTERNAL_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
           echo "EDEN_INTERNAL_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
-          echo "EDEN_INTERNAL_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
+          echo "EDEN_INTERNAL_KEY_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
           echo "EDEN_EXPECTED_SIGNER_SHA256=$APPROVED_FINGERPRINT" >> "$GITHUB_ENV"
           echo "EDEN_INTERNAL_VERSION_CODE=$((100000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
       - name: Build signed debug APK and run unit tests
