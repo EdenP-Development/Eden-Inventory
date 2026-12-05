@@ -55,8 +55,8 @@ Templates populate suggestions or defaults; the same user can have multiple temp
 - Avoid regulated health/patient data initially. Product-specific privacy, legal, licensing and release acceptance remain independent.
 
 ## Features: current vs envisioned
-**Source committed (not build-verified):** native Android Activity, minimal local SQLite with inventories/items/single shopping list, stock adjustment/low flag, basic plan availability engine and unit tests.
-**Early targets:** valid build/tests and mobile QA; reliable inventory editing; multiple named shopping lists, linkage and explicit restock; plans available in UI, correct units.
+**Verified foundation (automated CI, not final phone QA):** native Android app, local SQLite inventories/items and multiple shopping lists, explicit shopping-to-stock restock, exported JSON with validated atomic restore, Android emulator upgrade preservation, APK verification, and basic plan-readiness calculation engine. Android file-picker recovery, stable signed-series installation and physical-phone acceptance are still pending.
+**Current expansion target:** save/edit Recipes, Builds, Kits and general Plans; unit-aware exact shortage and possible-output explanation; deliberate shortages-to-shopping actions; mobile usability polish; one coordinated owner playtest followed by keep/change/cut/fix/defer and retests.
 **Later candidates:** reusable lists, weekly/two-week meal prep, recurrences, purchase history and estimates, photos, QR/barcodes, controlled sharing, reports and business roles.
 
 ## Decision ledger
