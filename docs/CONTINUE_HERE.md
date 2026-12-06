@@ -1,3 +1,6 @@
+## INV-04B — Saved plans foundation
+Schema v4 adds plans and material requirements, optional item FK SET NULL, cascade plan deletion. Named empty plans allowed; local CRUD only. Export v2 and restore v1/v2 include validated plan data and preview counts; legacy restore replaces plans with empty set by design. Added instrumented roundtrip, deleted-link, restart and legacy/invalid reference tests. No plan UI yet. CI pending; verify migration/backup regression before merge. Physical #5/#7 remain open.
+
 ## INV-04A — Plan quantity assessment (2026-12-05)
 Extend existing portable PlanAvailability with optional positive requested output count (default 1). Aggregate duplicate requirements, check scaled integer bounds even when stock unknown, compute shortages/status for requested outputs while possibleBuilds remains total complete single outputs. Unknown stays unknown; no stock mutation, conversion, database, UI or save format changes. Six new JVM tests. CI pending; next INV-04B saved plan model and migrations after green review. Physical Beta 1 issues #5/#7 and key recovery remain open. No release authorization.
 
