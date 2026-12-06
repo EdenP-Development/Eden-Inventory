@@ -63,6 +63,27 @@ class InventoryDatabase(context: Context) : SQLiteOpenHelper(context, "eden_inve
         return writableDatabase.insertOrThrow("inventories", null, ContentValues().apply { put("name", value) })
     }
 
+    fun renameInventory(id: Long, name: String): Boolean {
+        val value = name.trim()
+        require(value.isNotEmpty() && value.length <= 100)
+        return writableDatabase.update("inventories", ContentValues().apply { put("name", value) },
+            "id=?", arrayOf(id.toString())) == 1
+    }
+
+    /** Empty inventories only: never silently discard stock or detach material links.
+     * The final inventory must remain so the home and restore flows have a valid selection. */
+    fun deleteEmptyInventory(id: Long): Boolean {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val affected = db.delete("inventories",
+                "id=? AND (SELECT COUNT(*) FROM inventories)>1 AND NOT EXISTS (SELECT 1 FROM items WHERE inventory_id=?)",
+                arrayOf(id.toString(), id.toString()))
+            db.setTransactionSuccessful()
+            return affected == 1
+        } finally { db.endTransaction() }
+    }
+
     fun items(inventoryId: Long): List<StockItem> = readableDatabase.rawQuery(
         "SELECT id,inventory_id,name,quantity,minimum FROM items WHERE inventory_id=? ORDER BY name COLLATE NOCASE,id",
         arrayOf(inventoryId.toString())
