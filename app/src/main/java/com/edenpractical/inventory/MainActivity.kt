@@ -157,7 +157,8 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun pad() = (16 * resources.displayMetrics.density).toInt()
+    private fun dp(value: Int) = (value * resources.displayMetrics.density + 0.5f).toInt()
+    private fun pad() = dp(16)
 
     private fun draw() {
         val root = LinearLayout(this).apply {
@@ -180,15 +181,25 @@ class MainActivity : Activity() {
             setTypeface(null, Typeface.BOLD)
             setTextColor(0xFF202826.toInt())
         }
-        root.addView(heading)
+        root.addView(row(heading, action("Data & backup") { showDataBackupMenu() }.apply {
+            isAllCaps = false
+            textSize = 12f
+            minWidth = 0
+            minimumWidth = 0
+        }))
         root.addView(TextView(this).apply { text = "Your supplies, your way. Offline."; textSize = 14f })
         // Keep backups discoverable without making uncommon/destructive actions
         // compete with Inventory and Shopping for the primary screen space.
-        root.addView(action("Data & backup") { showDataBackupMenu() })
         val tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         listOf("Inventory", "Shopping", "Plans").forEachIndexed { index, name ->
             tabs.addView(Button(this).apply {
                 text = name
+                isAllCaps = false
+                minWidth = 0
+                minimumWidth = 0
+                setPadding(dp(4), dp(4), dp(4), dp(4))
+                setSingleLine(true)
+                setAutoSizeTextTypeUniformWithConfiguration(10, 16, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
                 // Show active tab via contrast, not disabled-button styling.
                 val selected = index == tab
                 isSelected = selected
@@ -198,7 +209,7 @@ class MainActivity : Activity() {
                 setTextColor(if (selected) 0xFFFFFFFF.toInt() else 0xFF202826.toInt())
                 contentDescription = "$name tab" + if (selected) ", selected" else ""
                 setOnClickListener { if (tab != index) { tab = index; draw() } }
-            }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            }, LinearLayout.LayoutParams(0, dp(52), 1f))
         }
         root.addView(tabs)
         val scroll = ScrollView(this).apply { isFillViewport = true }
@@ -223,6 +234,9 @@ class MainActivity : Activity() {
 
     private fun action(text: String, onClick: () -> Unit): Button = Button(this).apply {
         this.text = text
+        isAllCaps = false
+        minHeight = dp(48)
+        minimumHeight = dp(48)
         setOnClickListener { onClick() }
     }
 
