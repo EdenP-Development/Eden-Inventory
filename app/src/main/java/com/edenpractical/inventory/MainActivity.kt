@@ -562,24 +562,24 @@ class MainActivity : Activity() {
             }
             return
         }
-        page.addView(action("All plans") { activePlanId = null; draw() })
+        page.addView(row(action("All plans") { activePlanId = null; draw() },
+            action("Options") {
+                AlertDialog.Builder(this).setTitle(selected.name)
+                    .setItems(arrayOf("Rename plan", "Delete plan")) { _, index ->
+                        if (index == 0) prompt("Rename plan", selected.name) { name ->
+                            check(repository.rename(selected.id, name)); draw()
+                        } else AlertDialog.Builder(this).setTitle("Delete plan?")
+                            .setMessage("This removes the plan and its materials only. Inventory and shopping lists stay unchanged.")
+                            .setPositiveButton("Delete") { _, _ ->
+                                if (repository.delete(selected.id)) { activePlanId = null; draw() }
+                            }.setNegativeButton("Cancel", null).show()
+                    }.setNegativeButton("Cancel", null).show()
+            }))
         page.addView(label(selected.name, true))
-        page.addView(row(action("Rename") { prompt("Rename plan", selected.name) { name ->
-            check(repository.rename(selected.id, name)); draw()
-        } }, action("Delete plan") {
-            AlertDialog.Builder(this).setTitle("Delete plan?")
-                .setMessage("This removes the plan and its materials only. Inventory and shopping lists stay unchanged.")
-                .setPositiveButton("Delete") { _, _ ->
-                    if (repository.delete(selected.id)) { activePlanId = null; draw() }
-                }.setNegativeButton("Cancel", null).show()
-        }))
-        page.addView(action("+ Add material") { promptPlanMaterial(selected.id) })
-        page.addView(action("Add from inventory") {
-            val all = store.inventories().flatMap { inv -> store.items(inv.id).map { inv.name to it } }
-            if (all.isEmpty()) Toast.makeText(this, "No inventory items yet.", Toast.LENGTH_SHORT).show()
-            else AlertDialog.Builder(this).setTitle("Choose inventory item")
-                .setItems(all.map { (inv, item) -> "$inv · ${item.name}" }.toTypedArray()) { _, index ->
-                    promptPlanMaterial(selected.id, linked = all[index].second)
+        page.addView(action("+ Add material") {
+            AlertDialog.Builder(this).setTitle("Add material")
+                .setItems(arrayOf("Enter manually", "Choose from inventory")) { _, index ->
+                    if (index == 0) promptPlanMaterial(selected.id) else choosePlanStock(selected.id)
                 }.setNegativeButton("Cancel", null).show()
         })
         val materials = repository.materials(selected.id)
@@ -622,11 +622,19 @@ class MainActivity : Activity() {
                     })
                 }
                 comparison.assessment.possibleBuilds?.let { page.addView(label("Complete outputs supported: $it")) }
-                comparison.materials.forEach { material ->
-                    val available = material.available?.toString() ?: "Unknown"
-                    val missing = material.missing?.let { if (it == 0) "Ready" else "$it missing" } ?: "Not confirmed"
-                    page.addView(label("${material.name}: ${material.required} required · $available on hand · $missing"))
-                }
+                val ready = comparison.materials.count { it.missing == 0 }
+                val missing = comparison.materials.count { (it.missing ?: 0) > 0 }
+                val unknown = comparison.materials.count { it.missing == null }
+                page.addView(label("$ready ready · $missing short · $unknown unknown"))
+                page.addView(action("Availability details") {
+                    val details = comparison.materials.joinToString("\n\n") { material ->
+                        val available = material.available?.toString() ?: "Unknown"
+                        val status = material.missing?.let { if (it == 0) "Ready" else "$it missing" } ?: "Not confirmed"
+                        "${material.name}: ${material.required} required · $available on hand · $status"
+                    }
+                    AlertDialog.Builder(this).setTitle("Availability details").setMessage(details)
+                        .setPositiveButton("Close", null).show()
+                })
             } catch (_: IllegalArgumentException) {
                 page.addView(label("Required quantities exceed supported range. Reduce outputs or material quantities."))
             }
@@ -635,8 +643,7 @@ class MainActivity : Activity() {
         materials.forEach { material ->
             val link = if (material.itemId == null) "Not linked to stock" else "Linked to inventory"
             page.addView(label("${material.name} × ${material.amount}"))
-            page.addView(label(link))
-            page.addView(row(action("Edit") { promptPlanMaterial(selected.id, material) },
+            page.addView(row(label(link), action("Edit") { promptPlanMaterial(selected.id, material) },
                 action("Remove") {
                     AlertDialog.Builder(this).setTitle("Remove material?")
                         .setMessage("Inventory quantities will not change.")
@@ -645,6 +652,16 @@ class MainActivity : Activity() {
                         }.setNegativeButton("Cancel", null).show()
                 }))
         }
+    }
+
+    private fun choosePlanStock(planId: Long) {
+
+            val all = store.inventories().flatMap { inv -> store.items(inv.id).map { inv.name to it } }
+            if (all.isEmpty()) Toast.makeText(this, "No inventory items yet.", Toast.LENGTH_SHORT).show()
+            else AlertDialog.Builder(this).setTitle("Choose inventory item")
+                .setItems(all.map { (inv, item) -> "$inv · ${item.name}" }.toTypedArray()) { _, index ->
+                    promptPlanMaterial(planId, linked = all[index].second)
+                }.setNegativeButton("Cancel", null).show()
     }
 
     private fun promptPlanMaterial(planId: Long, existing: PlanMaterial? = null, linked: StockItem? = null) {

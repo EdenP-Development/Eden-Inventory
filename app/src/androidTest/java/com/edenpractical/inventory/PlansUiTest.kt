@@ -57,6 +57,11 @@ class PlansUiTest {
                 }
                 click("Plans")
                 click("Chicken run")
+                val detail = views(activity.window.decorView)
+                assertTrue(detail.filterIsInstance<TextView>().any { it.text.toString() == "0 ready · 0 short · 1 unknown" })
+                assertTrue(detail.filterIsInstance<Button>().any { it.text.toString() == "Availability details" })
+                assertTrue(detail.filterIsInstance<Button>().any { it.text.toString() == "Options" })
+                assertFalse(detail.filterIsInstance<Button>().any { it.text.toString() == "Delete plan" })
                 assertTrue(views(activity.window.decorView).filterIsInstance<TextView>()
                     .any { it.text.toString() == "Fence posts × 12" })
             }
