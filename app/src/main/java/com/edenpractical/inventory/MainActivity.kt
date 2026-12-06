@@ -25,6 +25,7 @@ class MainActivity : Activity() {
     private var activeInventoryId = 1L
     private var activeShoppingListId = 1L
     private var tab = 0
+    private var activePlanId: Long? = null
     private val exportRequestCode = 601
     private val importRequestCode = 602
 
@@ -36,6 +37,7 @@ class MainActivity : Activity() {
         store = InventoryDatabase(this)
         activeInventoryId = savedInstanceState?.getLong("inventory") ?: store.inventories().first().id
         tab = savedInstanceState?.getInt("tab") ?: 0
+        activePlanId = savedInstanceState?.getLong("plan", 0L)?.takeIf { it > 0 }
         activeShoppingListId = savedInstanceState?.getLong("shoppingList") ?: store.shoppingLists().first().id
         draw()
     }
@@ -43,6 +45,7 @@ class MainActivity : Activity() {
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putLong("inventory", activeInventoryId)
         outState.putInt("tab", tab)
+        outState.putLong("plan", activePlanId ?: 0L)
         outState.putLong("shoppingList", activeShoppingListId)
         super.onSaveInstanceState(outState)
     }
@@ -137,6 +140,7 @@ class MainActivity : Activity() {
                 .setPositiveButton("Replace everything") { _, _ ->
                     try {
                         InventoryRestore.restore(store.writableDatabase, text)
+                        activePlanId = null
                         activeInventoryId = store.inventories().first().id
                         activeShoppingListId = store.shoppingLists().first().id
                         draw()
@@ -179,7 +183,7 @@ class MainActivity : Activity() {
         // compete with Inventory and Shopping for the primary screen space.
         root.addView(action("Data & backup") { showDataBackupMenu() })
         val tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        listOf("Inventory", "Shopping").forEachIndexed { index, name ->
+        listOf("Inventory", "Shopping", "Plans").forEachIndexed { index, name ->
             tabs.addView(Button(this).apply {
                 text = name
                 // Show active tab via contrast, not disabled-button styling.
@@ -199,7 +203,11 @@ class MainActivity : Activity() {
         scroll.addView(page)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
-        if (tab == 0) drawInventory() else drawShopping()
+        when (tab) {
+            0 -> drawInventory()
+            1 -> drawShopping()
+            else -> drawPlans()
+        }
     }
 
     private fun label(text: String, big: Boolean = false): TextView = TextView(this).apply {
@@ -460,6 +468,98 @@ class MainActivity : Activity() {
                     dialog.dismiss(); draw()
                 } catch (e: Exception) {
                     Toast.makeText(this, "Could not add this entry.", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+        dialog.show()
+    }
+
+    private fun plans() = SavedPlans(store.writableDatabase)
+
+    private fun drawPlans() {
+        val repository = plans()
+        val saved = repository.list()
+        val selected = saved.firstOrNull { it.id == activePlanId }
+        if (selected == null) {
+            activePlanId = null
+            page.addView(label("My plans", true))
+            page.addView(action("+ New plan") {
+                prompt("New plan", "Plan name") { name ->
+                    activePlanId = repository.create(name); draw()
+                }
+            })
+            if (saved.isEmpty()) page.addView(label("Save a recipe, project or kit. Add materials whenever you're ready."))
+            saved.forEach { plan ->
+                page.addView(action(plan.name) { activePlanId = plan.id; draw() })
+            }
+            return
+        }
+        page.addView(action("All plans") { activePlanId = null; draw() })
+        page.addView(label(selected.name, true))
+        page.addView(row(action("Rename") { prompt("Rename plan", selected.name) { name ->
+            check(repository.rename(selected.id, name)); draw()
+        } }, action("Delete plan") {
+            AlertDialog.Builder(this).setTitle("Delete plan?")
+                .setMessage("This removes the plan and its materials only. Inventory and shopping lists stay unchanged.")
+                .setPositiveButton("Delete") { _, _ ->
+                    if (repository.delete(selected.id)) { activePlanId = null; draw() }
+                }.setNegativeButton("Cancel", null).show()
+        }))
+        page.addView(action("+ Add material") { promptPlanMaterial(selected.id) })
+        page.addView(action("Add from inventory") {
+            val all = store.inventories().flatMap { inv -> store.items(inv.id).map { inv.name to it } }
+            if (all.isEmpty()) Toast.makeText(this, "No inventory items yet.", Toast.LENGTH_SHORT).show()
+            else AlertDialog.Builder(this).setTitle("Choose inventory item")
+                .setItems(all.map { (inv, item) -> "$inv · ${item.name}" }.toTypedArray()) { _, index ->
+                    promptPlanMaterial(selected.id, linked = all[index].second)
+                }.setNegativeButton("Cancel", null).show()
+        })
+        val materials = repository.materials(selected.id)
+        if (materials.isEmpty()) page.addView(label("No materials yet. Add anything you need for this plan."))
+        materials.forEach { material ->
+            val link = if (material.itemId == null) "Not linked to stock" else "Linked to inventory"
+            page.addView(label("${material.name} × ${material.amount}"))
+            page.addView(label(link))
+            page.addView(row(action("Edit") { promptPlanMaterial(selected.id, material) },
+                action("Remove") {
+                    AlertDialog.Builder(this).setTitle("Remove material?")
+                        .setMessage("Inventory quantities will not change.")
+                        .setPositiveButton("Remove") { _, _ ->
+                            if (repository.removeMaterial(selected.id, material.id)) draw()
+                        }.setNegativeButton("Cancel", null).show()
+                }))
+        }
+    }
+
+    private fun promptPlanMaterial(planId: Long, existing: PlanMaterial? = null, linked: StockItem? = null) {
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad(), 0, pad(), 0)
+        }
+        val name = EditText(this).apply {
+            hint = "Material name"; isSingleLine = true
+            setText(existing?.name ?: linked?.name ?: "")
+        }
+        val quantity = EditText(this).apply {
+            hint = "Required quantity"; inputType = 2
+            setText((existing?.amount ?: 1).toString())
+        }
+        container.addView(name); container.addView(quantity)
+        val dialog = AlertDialog.Builder(this).setTitle(if (existing == null) "Add material" else "Edit material")
+            .setView(container).setNegativeButton("Cancel", null).setPositiveButton("Save", null).create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val title = name.text.toString().trim()
+                val amount = quantity.text.toString().toIntOrNull()
+                if (title.isEmpty() || title.length > 100 || amount == null || amount <= 0) {
+                    Toast.makeText(this, "Enter a name and positive whole-number quantity.", Toast.LENGTH_SHORT).show()
+                } else try {
+                    val input = MaterialInput(title, amount, existing?.itemId ?: linked?.id)
+                    if (existing == null) plans().addMaterial(planId, input)
+                    else check(plans().updateMaterial(planId, existing.id, input))
+                    dialog.dismiss(); draw()
+                } catch (e: Exception) {
+                    Toast.makeText(this, "Could not save material.", Toast.LENGTH_SHORT).show()
                 }
             }
         }
