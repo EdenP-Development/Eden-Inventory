@@ -12,8 +12,11 @@ data class PlanAssessment(
 )
 
 object PlanAvailability {
-    /** Requirements and stock must already use the same validated base unit. Null means unknown. */
-    fun assess(requirements: List<Requirement>, stock: List<AvailableStock>): PlanAssessment {
+    /** Requirements and stock use the same validated base unit. Null means unknown.
+     * Shortages/status describe requestedBuilds; possibleBuilds is total complete single outputs.
+     * This calculation never changes stock. */
+    fun assess(requirements: List<Requirement>, stock: List<AvailableStock>, requestedBuilds: Int = 1): PlanAssessment {
+        require(requestedBuilds > 0) { "Requested builds must be positive" }
         require(requirements.isNotEmpty())
         require(requirements.all { it.itemId.isNotBlank() && it.amount > 0 })
         require(stock.all { it.itemId.isNotBlank() && (it.amount == null || it.amount >= 0) })
@@ -21,13 +24,17 @@ object PlanAvailability {
         require(known.size == stock.size) { "Duplicate stock IDs" }
         val grouped = requirements.groupBy { it.itemId }
             .mapValues { (_, rows) -> rows.fold(0L) { total, r -> total + r.amount }.also { require(it <= Int.MAX_VALUE) }.toInt() }
+        val scaled = grouped.mapValues { (_, amount) ->
+            (amount.toLong() * requestedBuilds).also { require(it <= Int.MAX_VALUE) { "Required quantity exceeds supported range" } }.toInt()
+        }
         val shortages = mutableMapOf<String, Int>()
         val unknown = mutableSetOf<String>()
         var possible = Int.MAX_VALUE
         for ((id, amount) in grouped) {
             val available = known[id]?.amount
             if (available == null) { unknown.add(id); continue }
-            if (available < amount) shortages[id] = amount - available
+            val required = scaled.getValue(id)
+            if (available < required) shortages[id] = required - available
             possible = minOf(possible, available / amount)
         }
         val status = when {
