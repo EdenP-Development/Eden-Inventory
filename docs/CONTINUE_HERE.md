@@ -1,3 +1,6 @@
+## INV-04E — Shopping transfer
+Transactional transfer of confirmed linked-stock shortages, selected destination and explicit confirmation. Existing unchecked linked entries offset demand; checked/unlinked entries do not. Repeat transfers avoid adding the same pending demand; this is a per-list target, not allocation or reservation across projects. Unknown requirements excluded. No stock mutation. Instrumented regression added; pending parent PRs and CI. No signed candidate yet.
+
 ## INV-04D — Live availability
 Saved-plan adapter and Android availability summary implemented: explicit stock IDs, grouped shared stock, unknown distinct from zero, adjustable output count, overflow feedback, no stock writes. Output count is temporary UI state (preserved on recreation, reset when opening plan). Added JVM regression tests. Pending exact-head CI and parent PR #27 acceptance; shopping transfer not implemented. PR #26 merged after green CI.
 
