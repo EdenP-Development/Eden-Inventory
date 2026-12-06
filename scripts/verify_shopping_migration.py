@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SQLite rehearsal of Kotlin migration SQL from v1 and v2 to v3.
+"""SQLite rehearsal of Kotlin migration SQL from v1, v2 and v3 to v4.
 Does not replace Android SQLiteOpenHelper instrumentation or real-device upgrade tests.
 """
 from pathlib import Path
@@ -7,9 +7,13 @@ import re
 import sqlite3
 
 source = (Path(__file__).resolve().parents[1] / "app/src/main/java/com/edenpractical/inventory/InventoryDatabase.kt").read_text()
-upgrade = source.split("override fun onUpgrade(", 1)[1].split("    fun inventories():", 1)[0]
+upgrade = source.split("override fun onUpgrade(", 1)[1].split("    private fun createPlanTables(", 1)[0]
 statements = re.findall(r'db\.execSQL\("([^"]+)"\)', upgrade)
 assert len(statements) == 8, f"Expected 8 migration statements, found {len(statements)}"
+
+plan_sql = source.split("private fun createPlanTables(", 1)[1].split("    fun inventories():", 1)[0]
+plan_statements = re.findall(r'db\.execSQL\("([^"]+)"\)', plan_sql)
+assert len(plan_statements) == 3
 
 def create_old(version):
     db = sqlite3.connect(":memory:")
@@ -18,7 +22,7 @@ def create_old(version):
     db.execute("CREATE TABLE items (id INTEGER PRIMARY KEY AUTOINCREMENT, inventory_id INTEGER NOT NULL REFERENCES inventories(id), name TEXT NOT NULL, quantity INTEGER NOT NULL)")
     db.execute("INSERT INTO inventories(name) VALUES ('Household')")
     db.execute("INSERT INTO items(inventory_id,name,quantity) VALUES (1,'milk',2)")
-    if version == 2:
+    if version >= 2:
         db.execute("CREATE TABLE shopping_lists (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL)")
         db.execute("INSERT INTO shopping_lists(id,name) VALUES (1,'Shopping List')")
         db.execute("CREATE TABLE shopping (id INTEGER PRIMARY KEY AUTOINCREMENT, list_id INTEGER NOT NULL REFERENCES shopping_lists(id), name TEXT NOT NULL, checked INTEGER NOT NULL)")
@@ -26,19 +30,28 @@ def create_old(version):
     else:
         db.execute("CREATE TABLE shopping (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, checked INTEGER NOT NULL)")
         db.execute("INSERT INTO shopping(name,checked) VALUES ('milk',1)")
+    if version == 3:
+        for stmt in statements[-2:]:
+            db.execute(stmt)
     db.commit()
     return db
 
-for version in (1, 2):
+for version in (1, 2, 3):
     db = create_old(version)
     with db:
-        for stmt in (statements if version == 1 else statements[-2:]):
+        for stmt in (statements if version == 1 else statements[-2:] if version == 2 else []) + plan_statements:
             db.execute(stmt)
     assert db.execute("SELECT id,list_id,name,checked,amount,item_id FROM shopping").fetchall() == [(1,1,'milk',1,1,None)]
     assert db.execute("SELECT quantity FROM items WHERE id=1").fetchone() == (2,)
     db.execute("INSERT INTO shopping(list_id,name,checked,amount,item_id) VALUES (1,'more milk',0,3,1)")
     assert db.execute("PRAGMA foreign_key_check").fetchall() == []
+    db.execute("INSERT INTO plans(name) VALUES ('Project')")
+    db.execute("INSERT INTO plan_requirements(plan_id,item_id,name,amount) VALUES (1,1,'milk',4)")
     db.execute("DELETE FROM items WHERE id=1")
+    assert db.execute("SELECT item_id,name,amount FROM plan_requirements").fetchall() == [(None,'milk',4)]
+    db.execute("DELETE FROM plans WHERE id=1")
+    assert db.execute("SELECT count(*) FROM plan_requirements").fetchone() == (0,)
+    assert db.execute("PRAGMA foreign_key_check").fetchall() == []
     assert db.execute("SELECT item_id FROM shopping WHERE name='more milk'").fetchone() == (None,)
     db.close()
-print("PASS: v1 and v2 shopping rows, stock, checked states preserved in v3, link SET NULL works")
+print("PASS: v1/v2/v3 shopping and stock preserved in v4; detached plan materials and cascade tested")
