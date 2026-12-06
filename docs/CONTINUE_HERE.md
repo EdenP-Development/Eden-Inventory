@@ -1,3 +1,6 @@
+## INV-04D — Live availability
+Saved-plan adapter and Android availability summary implemented: explicit stock IDs, grouped shared stock, unknown distinct from zero, adjustable output count, overflow feedback, no stock writes. Output count is temporary UI state (preserved on recreation, reset when opening plan). Added JVM regression tests. Pending exact-head CI and parent PR #27 acceptance; shopping transfer not implemented. PR #26 merged after green CI.
+
 ## INV-04C — Plans interface
 Plans tab, named plan list/detail, create/rename/delete, free-text and explicit inventory-linked material entry, edit/remove, and saved-instance selection implemented. Added emulator navigation/recreation test using disposable seeded records. No availability or shopping transfer yet. Stacked PR targets INV-04B branch until parent is accepted; do not merge into main before parent and exact-head CI pass. Physical acceptance and key recovery remain open.
 
