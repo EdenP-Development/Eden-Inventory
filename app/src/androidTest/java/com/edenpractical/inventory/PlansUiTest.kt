@@ -17,6 +17,30 @@ class PlansUiTest {
     private fun views(root: View): List<View> =
         listOf(root) + if (root is ViewGroup) (0 until root.childCount).flatMap { views(root.getChildAt(it)) } else emptyList()
 
+    @Test fun navigationFitsNarrowWidth() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val tabs = views(activity.window.decorView).filterIsInstance<Button>()
+                    .filter { it.contentDescription?.toString()?.contains(" tab") == true }
+                assertEquals(3, tabs.size)
+                val density = activity.resources.displayMetrics.density
+                val narrow = (90 * density).toInt()
+                tabs.forEach { button ->
+                    button.measure(View.MeasureSpec.makeMeasureSpec(narrow, View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec((52 * density + 0.5f).toInt(), View.MeasureSpec.EXACTLY))
+                    button.layout(0, 0, button.measuredWidth, button.measuredHeight)
+                    assertEquals(1, button.lineCount)
+                    assertFalse(button.isAllCaps)
+                    assertTrue(button.measuredHeight >= (48 * density).toInt())
+                    val layout = button.layout
+                    assertNotNull(layout)
+                    assertEquals(0, layout.getEllipsisCount(0))
+                    assertTrue(layout.getLineWidth(0) <= button.width - button.totalPaddingLeft - button.totalPaddingRight)
+                }
+            }
+        }
+    }
+
     @Test fun savedPlanNavigationAndRecreation() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         context.deleteDatabase("eden_inventory.db")
