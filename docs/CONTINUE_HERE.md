@@ -1,3 +1,6 @@
+## INV-UI-03 — Compact Plans layout
+PR #32 accepted and merged (661622e2), both CI jobs green. Plans now groups creation choices in Add material, puts rename/delete behind Options, shows readiness/shortage/unknown counts and on-demand availability details, compacts requirement controls. Existing explicit stock links, scaling, shortage transfers and confirmation retained. Added UI regression assertions. CI and physical visual checks pending; after acceptance request consolidated stable signed UI build from main. No schema or signing changes. Next reusable personal library after UI playtest candidate.
+
 ## INV-UI-02 — Inventory management
 PR #31 persistent field labels merged after both CI jobs passed (da647c9f). Inventory selector now indicates current selection, offers creation and management options, rename preserves IDs and references, deletion limited to empty non-final inventories with explicit confirmation and atomic DB predicate. Added instrumented regression for stock, linked shopping and plan preservation. No schema or signing changes. Pending CI and physical acceptance; next Plans visual hierarchy and consolidated signed UI playtest. Existing build 100003 unchanged.
 
