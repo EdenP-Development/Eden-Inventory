@@ -1,21 +1,21 @@
 # Stable internal APK signing — setup and upgrade procedure
 
-**Status:** Owner reports two organization secrets configured; local keystore identity verified, signed workflow and physical acceptance pending. Never uninstall the existing test app to force an upgrade.
+**Status:** Owner reports two organization secrets configured; local keystore identity verified, two consecutive signed workflows passed; physical acceptance and independent owner recovery pending. Never uninstall the existing test app to force an upgrade.
 
 ## Why this is separate from ordinary CI
 The regular `android.yml` PR workflow uses runner-generated Android debug keys and tests compilation/emulator behavior. Fresh runners may use different keys, so those artifacts may not be compatible with the APK already installed on a phone.
 
-`internal-apk.yml` is a manually dispatched, separate workflow for an internal-test-only signing identity. It never publishes to app stores, never commits a private key, and refuses to build if secrets are missing.
+`internal-apk.yml` is a separate main-only workflow triggered by manual dispatch or explicit changes to `.github/internal-apk-request.txt` for an internal-test-only signing identity. It never publishes to app stores, never commits a private key, and refuses to build if secrets are missing.
 
 ## One-time owner-side setup
-Use the dedicated Inventory PKCS12 keystore with alias `eden-inventory-internal` and a single password for store and key. Do not regenerate an established identity. Owner reported both organization secrets created on 2026-12-05; actual workflow access remains unverified.
+Use the dedicated Inventory PKCS12 keystore with alias `eden-inventory-internal` and a single password for store and key. Do not regenerate an established identity. Owner reported both organization secrets created on 2026-12-05; actual workflow access verified by runs 47584240692 and 47584533945.
 
 - `EDEN_INVENTORY_INTERNAL_KEYSTORE_BASE64` — encoded original keystore bytes.
 - `EDEN_INVENTORY_INTERNAL_KEYSTORE_PASSWORD` — store and key password.
 
 Configure at [organization Actions secrets](https://github.com/organizations/EdenP-Development/settings/secrets/actions), selected repositories: Eden-Inventory only. No separate alias, key password or fingerprint secrets needed. The workflow pins public certificate SHA-256 `7ee0cdd5f36d25f88dfa8762bb714f817de27d80da44bd4bde540b8919c066e3`. The alias is fixed in the workflow. Keep private values out of Git and logs; owner retains the encrypted original and independent encrypted recovery copy. Credential delivery occurred through conversation attachments; treat this as internal-only, not production custody. Independent owner recovery remains pending.
 
-Run **Build stable-signed internal test APK** on main twice as separate workflow runs; verify exact APK bytes, receipt, package, signer, source and increasing version code, and preserve original ZIPs independently of expiring Actions storage. Do not distribute as a persistent test build until required recovery and signing checks pass. Ordinary PR CI remains disposable.
+Two separate main workflows passed: [100001](https://github.com/EdenP-Development/Eden-Inventory/actions/runs/47584240692/artifacts/15959802476) and [100002](https://github.com/EdenP-Development/Eden-Inventory/actions/runs/47584533945/artifacts/15959123349). Receipts, APK and archive checksums matched; signer unchanged and version increased. Durable owner retention and physical upgrade remain pending. For future builds update `.github/internal-apk-request.txt` on reviewed main; no manual click required. Do not distribute as a persistent test build until required recovery and signing checks pass. Ordinary PR CI remains disposable.
 
 ## Compare two build receipts before installing
 After both internal builds are verified, retain their `apk-receipt.txt` files locally. Run:
@@ -50,7 +50,7 @@ A pass means only the **upgrade identity preflight** passed, including validatio
 
 ## Owner-key security boundary
 - Keep private keys and all secrets out of issues, chat, screenshots, commit history and public Actions artifacts. Only key fingerprints belong in receipts.
-- The manual signing job is scoped to `refs/heads/main`; a run selected from another branch will be skipped. This helps prevent accidental builds from unreviewed work but **is not a complete secret isolation boundary**: someone with sufficient permissions to edit or run workflows may still endanger repository-accessible secrets. Use protected-branch review and narrow GitHub Actions permissions, and consider a protected environment with restricted branches and required owner approval before enabling the signing secrets.
+- The signing job is scoped to `refs/heads/main`; a run selected from another branch will be skipped. This helps prevent accidental builds from unreviewed work but **is not a complete secret isolation boundary**: someone with sufficient permissions to edit or run workflows may still endanger repository-accessible secrets. Use protected-branch review and narrow GitHub Actions permissions, and consider a protected environment with restricted branches and required owner approval before enabling the signing secrets.
 - Do not use a new internal signing key to overwrite a phone installation signed with a different legacy debug key. Preserve the existing installation and data; first prove/export a safe backup via the real device.
 
 ## Boundaries
