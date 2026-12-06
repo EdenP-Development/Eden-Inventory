@@ -535,6 +535,27 @@ class MainActivity : Activity() {
                     AvailabilityState.NEEDS_SUPPLIES -> "Supplies needed"
                     AvailabilityState.UNKNOWN -> "Some availability is unknown"
                 }))
+                if (comparison.assessment.shortages.isNotEmpty()) {
+                    page.addView(action("Add shortages to shopping") {
+                        val lists = store.shoppingLists()
+                        AlertDialog.Builder(this).setTitle("Choose shopping list")
+                            .setItems(lists.map { it.name }.toTypedArray()) { _, index ->
+                                val target = lists[index]
+                                AlertDialog.Builder(this).setTitle("Add confirmed shortages?")
+                                    .setMessage("Add missing quantities for the requested outputs to ${target.name}. Existing unchecked linked entries count toward the shortage. Unknown quantities are excluded. Stock will not change.")
+                                    .setNegativeButton("Cancel", null)
+                                    .setPositiveButton("Add") { _, _ ->
+                                        try {
+                                            val added = PlanShopping(store.writableDatabase).addMissing(target.id, selected.id, planOutputs)
+                                            Toast.makeText(this, if (added == 0) "Shortages already covered by this list." else "$added shopping entries added.", Toast.LENGTH_SHORT).show()
+                                            draw()
+                                        } catch (_: Exception) {
+                                            Toast.makeText(this, "Could not transfer shortages. No changes committed.", Toast.LENGTH_SHORT).show()
+                                        }
+                                    }.show()
+                            }.setNegativeButton("Cancel", null).show()
+                    })
+                }
                 comparison.assessment.possibleBuilds?.let { page.addView(label("Complete outputs supported: $it")) }
                 comparison.materials.forEach { material ->
                     val available = material.available?.toString() ?: "Unknown"
