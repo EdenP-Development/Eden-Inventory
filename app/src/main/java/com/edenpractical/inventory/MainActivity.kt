@@ -101,7 +101,7 @@ class MainActivity : Activity() {
     private fun beginRestore() {
         AlertDialog.Builder(this)
             .setTitle("Restore saved data?")
-            .setMessage("Choose an Eden Inventory JSON export. After validation you can confirm replacement of ALL current inventories and shopping lists. This cannot be undone. Export your current data first.")
+            .setMessage("Choose an Eden Inventory JSON export. After validation you can confirm replacement of ALL current inventories, shopping lists and saved plans. This cannot be undone. Export your current data first.")
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Choose file") { _, _ ->
                 val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
@@ -132,7 +132,7 @@ class MainActivity : Activity() {
             val preview = InventoryRestore.preview(text)
             AlertDialog.Builder(this)
                 .setTitle("Replace current data?")
-                .setMessage("Validated export contains ${preview.inventories} inventories, ${preview.items} items, ${preview.lists} shopping lists ${preview.entries} shopping entries, ${preview.plans} plans and ${preview.materials} plan materials. ALL current app data will be replaced. Existing inventory links and quantities will change. This cannot be undone.")
+                .setMessage("Validated export contains ${preview.inventories} inventories, ${preview.items} items, ${preview.lists} shopping lists, ${preview.entries} shopping entries, ${preview.plans} plans and ${preview.materials} plan materials. ALL current app data will be replaced. Existing inventory links and quantities will change. This cannot be undone.")
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton("Replace everything") { _, _ ->
                     try {
