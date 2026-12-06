@@ -254,10 +254,13 @@ class MainActivity : Activity() {
         val choices = store.inventories()
         if (choices.none { it.id == activeInventoryId }) activeInventoryId = choices.first().id
         val current = choices.first { it.id == activeInventoryId }
-        page.addView(row(label(current.name, true), action("Switch") {
+        page.addView(row(label(current.name, true), action("Manage") {
             val names = choices.map { it.name }.toTypedArray()
             AlertDialog.Builder(this).setTitle("Choose inventory")
-                .setItems(names) { _, index -> activeInventoryId = choices[index].id; draw() }
+                .setSingleChoiceItems(names, choices.indexOfFirst { it.id == current.id }) { dialog, index ->
+                    activeInventoryId = choices[index].id; dialog.dismiss(); draw()
+                }
+                .setNeutralButton("Options") { _, _ -> inventoryOptions(current) }
                 .setPositiveButton("New inventory") { _, _ -> prompt("New inventory", "Inventory name") { name ->
                     activeInventoryId = store.addInventory(name); draw()
                 } }.setNegativeButton("Cancel", null).show()
@@ -279,6 +282,32 @@ class MainActivity : Activity() {
             card.addView(controls)
             page.addView(card)
         }
+    }
+
+    private fun inventoryOptions(current: Inventory) {
+        AlertDialog.Builder(this).setTitle(current.name)
+            .setItems(arrayOf("Rename inventory", "Delete empty inventory")) { _, index ->
+                if (index == 0) {
+                    prompt("Rename inventory", current.name) { name ->
+                        check(store.renameInventory(current.id, name)); draw()
+                    }
+                } else if (store.inventories().size <= 1) {
+                    Toast.makeText(this, "Keep at least one inventory.", Toast.LENGTH_SHORT).show()
+                } else if (store.items(current.id).isNotEmpty()) {
+                    AlertDialog.Builder(this).setTitle("Inventory contains items")
+                        .setMessage("Only empty inventories can be deleted. This protects your stock and linked plans.")
+                        .setPositiveButton("OK", null).show()
+                } else {
+                    AlertDialog.Builder(this).setTitle("Delete ${current.name}?")
+                        .setMessage("This removes only this empty inventory. It cannot be undone.")
+                        .setNegativeButton("Cancel", null)
+                        .setPositiveButton("Delete") { _, _ ->
+                            if (store.deleteEmptyInventory(current.id)) {
+                                activeInventoryId = store.inventories().first().id; draw()
+                            } else Toast.makeText(this, "Inventory could not be deleted.", Toast.LENGTH_SHORT).show()
+                        }.show()
+                }
+            }.setNegativeButton("Cancel", null).show()
     }
 
     private fun adjust(id: Long, delta: Int) {
