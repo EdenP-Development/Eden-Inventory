@@ -1,3 +1,6 @@
+## INV-UI-02 — Inventory management
+PR #31 persistent field labels merged after both CI jobs passed (da647c9f). Inventory selector now indicates current selection, offers creation and management options, rename preserves IDs and references, deletion limited to empty non-final inventories with explicit confirmation and atomic DB predicate. Added instrumented regression for stock, linked shopping and plan preservation. No schema or signing changes. Pending CI and physical acceptance; next Plans visual hierarchy and consolidated signed UI playtest. Existing build 100003 unchanged.
+
 ## INV-UI-01B — Persistent field labels
 PR #30 merged after green CI (ef5b895c). Inventory create/edit, shopping create/edit and plan material create/edit now use persistent labels associated with generated input IDs and scrollable form containers. Existing validation, quantities, links and storage behavior unchanged. CI and physical keyboard/large-text checks pending. Next: inventory management and Plans visual hierarchy. No new signed build yet.
 
