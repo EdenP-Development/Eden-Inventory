@@ -286,6 +286,25 @@ class MainActivity : Activity() {
         else Toast.makeText(this, "Quantity cannot go below zero or exceed the allowed range.", Toast.LENGTH_SHORT).show()
     }
 
+    /** Keep field purpose visible even after a value replaces the hint. */
+    private fun addField(container: LinearLayout, title: String, field: EditText) {
+        field.id = View.generateViewId()
+        field.isSingleLine = true
+        container.addView(TextView(this).apply {
+            text = title
+            textSize = 14f
+            setTextColor(0xFF202826.toInt())
+            setPadding(dp(4), dp(8), dp(4), 0)
+            labelFor = field.id
+        })
+        container.addView(field, LinearLayout.LayoutParams(-1, -2))
+    }
+
+    private fun scrollFields(container: LinearLayout) = ScrollView(this).apply {
+        isFillViewport = false
+        addView(container)
+    }
+
     private fun promptItem(existing: StockItem? = null) {
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -303,9 +322,11 @@ class MainActivity : Activity() {
             hint = "Low stock at (default 0)"; inputType = 2
             if (existing != null) setText(existing.minimum.toString())
         }
-        layout.addView(name); layout.addView(quantity); layout.addView(minimum)
+        addField(layout, "Item name", name)
+        addField(layout, "Quantity on hand", quantity)
+        addField(layout, "Low-stock threshold", minimum)
         val builder = AlertDialog.Builder(this).setTitle(if (existing == null) "Add item" else "Edit item")
-            .setView(layout).setNegativeButton("Cancel", null).setPositiveButton("Save", null)
+            .setView(scrollFields(layout)).setNegativeButton("Cancel", null).setPositiveButton("Save", null)
         if (existing != null) builder.setNeutralButton("Delete", null)
         val dialog = builder.create()
         dialog.setOnShowListener {
@@ -432,9 +453,10 @@ class MainActivity : Activity() {
         val amount = EditText(this).apply {
             hint = "Amount"; inputType = 2; setText(entry.amount.toString())
         }
-        container.addView(name); container.addView(amount)
+        addField(container, "Item name", name)
+        addField(container, "Quantity to buy", amount)
         val dialog = AlertDialog.Builder(this).setTitle("Edit shopping item")
-            .setView(container).setNegativeButton("Cancel", null)
+            .setView(scrollFields(container)).setNegativeButton("Cancel", null)
             .setPositiveButton("Save", null).create()
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
@@ -469,10 +491,10 @@ class MainActivity : Activity() {
             inputType = 2
             setText("1")
         }
-        container.addView(name)
-        container.addView(amount)
+        addField(container, "Item name", name)
+        addField(container, "Quantity to buy", amount)
         val dialog = AlertDialog.Builder(this).setTitle("Add to shopping list")
-            .setView(container).setNegativeButton("Cancel", null)
+            .setView(scrollFields(container)).setNegativeButton("Cancel", null)
             .setPositiveButton("Add", null).create()
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
@@ -609,9 +631,10 @@ class MainActivity : Activity() {
             hint = "Required quantity"; inputType = 2
             setText((existing?.amount ?: 1).toString())
         }
-        container.addView(name); container.addView(quantity)
+        addField(container, "Material name", name)
+        addField(container, "Quantity per output", quantity)
         val dialog = AlertDialog.Builder(this).setTitle(if (existing == null) "Add material" else "Edit material")
-            .setView(container).setNegativeButton("Cancel", null).setPositiveButton("Save", null).create()
+            .setView(scrollFields(container)).setNegativeButton("Cancel", null).setPositiveButton("Save", null).create()
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val title = name.text.toString().trim()

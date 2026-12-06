@@ -1,3 +1,6 @@
+## INV-UI-01B — Persistent field labels
+PR #30 merged after green CI (ef5b895c). Inventory create/edit, shopping create/edit and plan material create/edit now use persistent labels associated with generated input IDs and scrollable form containers. Existing validation, quantities, links and storage behavior unchanged. CI and physical keyboard/large-text checks pending. Next: inventory management and Plans visual hierarchy. No new signed build yet.
+
 ## INV-UI-01A — Navigation and header correction
 Applied hub LL-015 narrow-layout guidance: mixed-case equal-height 52dp tabs, smaller padding and bounded text autosizing, retained semantic descriptions, 48dp minimum action height, compact header backup action. Added narrow 90dp per-tab measurement test for line count, ellipsis and width; exact-head CI and physical visual review pending. No schema or signing change. Remaining: persistent input labels, plan visual hierarchy, safer inventory management and larger-font header review. Build 100003 is prior signed candidate, not this correction.
 
