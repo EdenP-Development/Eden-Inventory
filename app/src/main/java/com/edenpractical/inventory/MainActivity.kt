@@ -26,6 +26,7 @@ class MainActivity : Activity() {
     private var activeShoppingListId = 1L
     private var tab = 0
     private var activePlanId: Long? = null
+    private var planOutputs = 1
     private val exportRequestCode = 601
     private val importRequestCode = 602
 
@@ -38,6 +39,7 @@ class MainActivity : Activity() {
         activeInventoryId = savedInstanceState?.getLong("inventory") ?: store.inventories().first().id
         tab = savedInstanceState?.getInt("tab") ?: 0
         activePlanId = savedInstanceState?.getLong("plan", 0L)?.takeIf { it > 0 }
+        planOutputs = (savedInstanceState?.getInt("planOutputs", 1) ?: 1).coerceAtLeast(1)
         activeShoppingListId = savedInstanceState?.getLong("shoppingList") ?: store.shoppingLists().first().id
         draw()
     }
@@ -46,6 +48,7 @@ class MainActivity : Activity() {
         outState.putLong("inventory", activeInventoryId)
         outState.putInt("tab", tab)
         outState.putLong("plan", activePlanId ?: 0L)
+        outState.putInt("planOutputs", planOutputs)
         outState.putLong("shoppingList", activeShoppingListId)
         super.onSaveInstanceState(outState)
     }
@@ -485,12 +488,12 @@ class MainActivity : Activity() {
             page.addView(label("My plans", true))
             page.addView(action("+ New plan") {
                 prompt("New plan", "Plan name") { name ->
-                    activePlanId = repository.create(name); draw()
+                    activePlanId = repository.create(name); planOutputs = 1; draw()
                 }
             })
             if (saved.isEmpty()) page.addView(label("Save a recipe, project or kit. Add materials whenever you're ready."))
             saved.forEach { plan ->
-                page.addView(action(plan.name) { activePlanId = plan.id; draw() })
+                page.addView(action(plan.name) { activePlanId = plan.id; planOutputs = 1; draw() })
             }
             return
         }
@@ -516,6 +519,33 @@ class MainActivity : Activity() {
         })
         val materials = repository.materials(selected.id)
         if (materials.isEmpty()) page.addView(label("No materials yet. Add anything you need for this plan."))
+        if (materials.isNotEmpty()) {
+            page.addView(label("Availability", true))
+            page.addView(row(label("Outputs: $planOutputs"), action("−") {
+                if (planOutputs > 1) { planOutputs--; draw() }
+            }, action("+") {
+                if (planOutputs < Int.MAX_VALUE) { planOutputs++; draw() }
+            }))
+            val stock = store.inventories().flatMap { store.items(it.id) }.associate { it.id to it.quantity }
+            try {
+                val comparison = PlanStockComparison.compare(materials, stock, planOutputs)
+                page.addView(label(when (comparison.assessment.status) {
+                    AvailabilityState.READY -> "Ready for requested outputs"
+                    AvailabilityState.ALMOST -> "Some supplies missing"
+                    AvailabilityState.NEEDS_SUPPLIES -> "Supplies needed"
+                    AvailabilityState.UNKNOWN -> "Some availability is unknown"
+                }))
+                comparison.assessment.possibleBuilds?.let { page.addView(label("Complete outputs supported: $it")) }
+                comparison.materials.forEach { material ->
+                    val available = material.available?.toString() ?: "Unknown"
+                    val missing = material.missing?.let { if (it == 0) "Ready" else "$it missing" } ?: "Not confirmed"
+                    page.addView(label("${material.name}: ${material.required} required · $available on hand · $missing"))
+                }
+            } catch (_: IllegalArgumentException) {
+                page.addView(label("Required quantities exceed supported range. Reduce outputs or material quantities."))
+            }
+            page.addView(label("Materials per output", true))
+        }
         materials.forEach { material ->
             val link = if (material.itemId == null) "Not linked to stock" else "Linked to inventory"
             page.addView(label("${material.name} × ${material.amount}"))
