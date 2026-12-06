@@ -10,7 +10,7 @@ data class StockItem(val id: Long, val inventoryId: Long, val name: String, val 
 data class ShoppingList(val id: Long, val name: String)
 data class ShoppingEntry(val id: Long, val listId: Long, val name: String, val checked: Boolean, val amount: Int, val itemId: Long?)
 
-class InventoryDatabase(context: Context) : SQLiteOpenHelper(context, "eden_inventory.db", null, 3) {
+class InventoryDatabase(context: Context) : SQLiteOpenHelper(context, "eden_inventory.db", null, 4) {
     override fun onConfigure(db: SQLiteDatabase) {
         db.setForeignKeyConstraintsEnabled(true)
     }
@@ -22,10 +22,11 @@ class InventoryDatabase(context: Context) : SQLiteOpenHelper(context, "eden_inve
         db.execSQL("INSERT INTO shopping_lists(id,name) VALUES (1, 'Shopping List')")
         db.execSQL("CREATE TABLE shopping (id INTEGER PRIMARY KEY AUTOINCREMENT, list_id INTEGER NOT NULL REFERENCES shopping_lists(id) ON DELETE CASCADE, name TEXT NOT NULL CHECK(length(trim(name)) > 0), checked INTEGER NOT NULL DEFAULT 0 CHECK(checked IN (0,1)), amount INTEGER NOT NULL DEFAULT 1 CHECK(amount > 0), item_id INTEGER REFERENCES items(id) ON DELETE SET NULL)")
         db.execSQL("INSERT INTO inventories(name) VALUES ('My Inventory')")
+        createPlanTables(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        if (oldVersion < 1 || oldVersion > 3 || newVersion != 3) throw IllegalStateException("Unsupported migration $oldVersion -> $newVersion")
+        if (oldVersion < 1 || oldVersion > 3 || newVersion != 4) throw IllegalStateException("Unsupported migration $oldVersion -> $newVersion")
         if (oldVersion == 1) {
             // SQLiteOpenHelper wraps onUpgrade in a transaction.
             db.execSQL("CREATE TABLE shopping_lists (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL CHECK(length(trim(name)) > 0))")
@@ -39,6 +40,13 @@ class InventoryDatabase(context: Context) : SQLiteOpenHelper(context, "eden_inve
             db.execSQL("ALTER TABLE shopping ADD COLUMN amount INTEGER NOT NULL DEFAULT 1 CHECK(amount > 0)")
             db.execSQL("ALTER TABLE shopping ADD COLUMN item_id INTEGER REFERENCES items(id) ON DELETE SET NULL")
         }
+        if (oldVersion <= 3) createPlanTables(db)
+    }
+
+    private fun createPlanTables(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE plans (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL CHECK(length(trim(name)) BETWEEN 1 AND 100))")
+        db.execSQL("CREATE TABLE plan_requirements (id INTEGER PRIMARY KEY AUTOINCREMENT, plan_id INTEGER NOT NULL REFERENCES plans(id) ON DELETE CASCADE, item_id INTEGER REFERENCES items(id) ON DELETE SET NULL, name TEXT NOT NULL CHECK(length(trim(name)) BETWEEN 1 AND 100), amount INTEGER NOT NULL CHECK(amount BETWEEN 1 AND 2147483647))")
+        db.execSQL("CREATE INDEX plan_requirements_plan_id ON plan_requirements(plan_id)")
     }
 
     fun inventories(): List<Inventory> = readableDatabase.rawQuery(
