@@ -1,3 +1,7 @@
+## Shared troubleshooting and lessons learned — portfolio operating practice
+
+Before investigating a material issue, search the [Eden shared lessons learned library](https://github.com/EdenP-Development/Eden-Development-Standards/blob/main/LESSONS_LEARNED.md). This project owns recording reusable issues, meaningful failed attempts, verified fixes, workarounds and prevention lessons in the hub as they occur or at normal milestones. Link exact source/test evidence and distinguish confirmed causes from hypotheses. Keep detailed logs here; sanitize public hub entries and keep private data/locators out of public Git. If hub access is unavailable, record the pending lesson in this handoff and synchronize when authorized access returns. No duplicate reports, trivial-bug logging, or extra release gate.
+
 ## INV-04E — Shopping transfer
 Transactional transfer of confirmed linked-stock shortages, selected destination and explicit confirmation. Existing unchecked linked entries offset demand; checked/unlinked entries do not. Repeat transfers avoid adding the same pending demand; this is a per-list target, not allocation or reservation across projects. Unknown requirements excluded. No stock mutation. Instrumented regression added; pending parent PRs and CI. No signed candidate yet.
 
