@@ -14,6 +14,9 @@ import android.view.Gravity
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
+import android.widget.AutoCompleteTextView
+import android.widget.ArrayAdapter
+import android.widget.Filter
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -315,6 +318,28 @@ class MainActivity : Activity() {
         else Toast.makeText(this, "Quantity cannot go below zero or exceed the allowed range.", Toast.LENGTH_SHORT).show()
     }
 
+    private fun reusableNameField(): AutoCompleteTextView {
+        val names = PersonalLibrary(store.readableDatabase).names()
+        return AutoCompleteTextView(this).apply {
+            threshold = 1
+            setAdapter(object : ArrayAdapter<String>(this@MainActivity, android.R.layout.simple_dropdown_item_1line) {
+                override fun getFilter(): Filter = object : Filter() {
+                    override fun performFiltering(constraint: CharSequence?): FilterResults {
+                        val matches = LibraryName.suggestions(constraint?.toString().orEmpty(), names)
+                        return FilterResults().apply { values = matches; count = matches.size }
+                    }
+                    override fun publishResults(constraint: CharSequence?, results: FilterResults?) {
+                        @Suppress("UNCHECKED_CAST")
+                        val matches = results?.values as? List<String> ?: emptyList()
+                        clear()
+                        addAll(matches)
+                        notifyDataSetChanged()
+                    }
+                }
+            })
+        }
+    }
+
     /** Keep field purpose visible even after a value replaces the hint. */
     private fun addField(container: LinearLayout, title: String, field: EditText) {
         field.id = View.generateViewId()
@@ -339,7 +364,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(pad(), 0, pad(), 0)
         }
-        val name = EditText(this).apply {
+        val name = reusableNameField().apply {
             hint = "Item name"; inputType = 1; isSingleLine = true
             setText(existing?.name ?: "")
         }
@@ -476,7 +501,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(pad(), 0, pad(), 0)
         }
-        val name = EditText(this).apply {
+        val name = reusableNameField().apply {
             hint = "Item name"; isSingleLine = true; setText(entry.name)
         }
         val amount = EditText(this).apply {
@@ -510,7 +535,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(pad(), 0, pad(), 0)
         }
-        val name = EditText(this).apply {
+        val name = reusableNameField().apply {
             hint = "What do you need?"
             isSingleLine = true
             setText(linked?.name ?: "")
@@ -669,7 +694,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(pad(), 0, pad(), 0)
         }
-        val name = EditText(this).apply {
+        val name = reusableNameField().apply {
             hint = "Material name"; isSingleLine = true
             setText(existing?.name ?: linked?.name ?: "")
         }
