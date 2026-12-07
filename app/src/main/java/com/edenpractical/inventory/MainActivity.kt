@@ -323,7 +323,7 @@ class MainActivity : Activity() {
         return AutoCompleteTextView(this).apply {
             threshold = 1
             setAdapter(object : ArrayAdapter<String>(this@MainActivity, android.R.layout.simple_dropdown_item_1line) {
-                override fun getFilter(): Filter = object : Filter() {
+                private val nameFilter = object : Filter() {
                     override fun performFiltering(constraint: CharSequence?): FilterResults {
                         val matches = LibraryName.suggestions(constraint?.toString().orEmpty(), names)
                         return FilterResults().apply { values = matches; count = matches.size }
@@ -331,11 +331,13 @@ class MainActivity : Activity() {
                     override fun publishResults(constraint: CharSequence?, results: FilterResults?) {
                         @Suppress("UNCHECKED_CAST")
                         val matches = results?.values as? List<String> ?: emptyList()
+                        setNotifyOnChange(false)
                         clear()
                         addAll(matches)
                         notifyDataSetChanged()
                     }
                 }
+                override fun getFilter(): Filter = nameFilter
             })
         }
     }
