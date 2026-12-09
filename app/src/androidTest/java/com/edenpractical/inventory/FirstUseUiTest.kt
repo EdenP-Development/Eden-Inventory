@@ -133,21 +133,38 @@ class FirstUseUiTest {
                 press(activity, "Menu")
             }
             val instrumentation = InstrumentationRegistry.getInstrumentation()
-            instrumentation.waitForIdleSync()
-            fun tapDialog(label: String) {
-                val automation = instrumentation.uiAutomation
-                val node = automation.rootInActiveWindow?.findAccessibilityNodeInfosByText(label)
-                    ?.firstOrNull { it.text?.toString() == label }
-                    ?: throw AssertionError("Missing dialog action: $label")
-                assertTrue("Dialog action failed: $label", node.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK) ||
-                    node.parent?.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK) == true)
-                instrumentation.waitForIdleSync()
+            val automation = instrumentation.uiAutomation
+            val original = automation.serviceInfo
+            val originalFlags = original.flags
+            try {
+                original.flags = originalFlags or android.accessibilityservice.AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+                automation.serviceInfo = original
+                fun awaitDialogAction(label: String): android.view.accessibility.AccessibilityNodeInfo {
+                    val deadline = android.os.SystemClock.uptimeMillis() + 15000
+                    do {
+                        instrumentation.waitForIdleSync()
+                        val roots = automation.windows.mapNotNull { it.root } + listOfNotNull(automation.rootInActiveWindow)
+                        for (root in roots) {
+                            val node = root.findAccessibilityNodeInfosByText(label).firstOrNull {
+                                it.text?.toString() == label && it.isVisibleToUser &&
+                                    it.packageName?.toString() == "com.edenpractical.inventory"
+                            }
+                            if (node != null) return node
+                        }
+                        android.os.SystemClock.sleep(150)
+                    } while (android.os.SystemClock.uptimeMillis() < deadline)
+                    throw AssertionError("Missing visible dialog action: $label")
+                }
+                val backup = awaitDialogAction("Data & backup")
+                assertTrue("Backup menu action failed",
+                    backup.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK) ||
+                    backup.parent?.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK) == true)
+                assertNotNull(awaitDialogAction("Export data"))
+                assertNotNull(awaitDialogAction("Restore data"))
+            } finally {
+                original.flags = originalFlags
+                automation.serviceInfo = original
             }
-            tapDialog("Data & backup")
-            val root = instrumentation.uiAutomation.rootInActiveWindow
-                ?: throw AssertionError("Backup dialog missing")
-            assertTrue(root.findAccessibilityNodeInfosByText("Export data").isNotEmpty())
-            assertTrue(root.findAccessibilityNodeInfosByText("Restore data").isNotEmpty())
         }
     }
 
