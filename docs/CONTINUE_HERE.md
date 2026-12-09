@@ -1,3 +1,6 @@
+## INV-04I-A2/A3 — Local storage and recovery
+Stacked on PR #34. Additive v5 library_names table and explicit PersonalLibrary save/remove/list/suggest; export v3 includes names, restore v1–v3 validates normalized uniqueness before atomic replacement, warns older backups clear library. Migration rehearsal extended v1–v4; instrumentation added for round trip, duplicates and legacy replacement. CI pending; inspect older fixtures for version assumptions and verify before merge. No autocomplete UI or signed build yet. Build 100004 additional emulator retry passed both jobs (47868960720); physical full acceptance remains open.
+
 ## INV-04I-A1 — Library name contract
 First implementation slice: LibraryName NFC display normalization, locale-independent lowercase key, deterministic literal prefix suggestions, duplicate filtering and bounded results. JVM regression fixtures added. No persistence/UI/schema changes yet. Next A2: additive schema v5 library table, explicit save/remove, migration rehearsal v1–v4, export v3 with validated library entries and atomic restore accepting v1/v2 (explicit legacy replacement warning), recovery and upgrade tests. Do not ship persisted library before backup support. Suggestions are labels only; never infer stock links or merge quantities. CI pending.
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SQLite rehearsal of Kotlin migration SQL from v1, v2 and v3 to v4.
+"""SQLite rehearsal of Kotlin migration SQL from v1 through v4 to v5.
 Does not replace Android SQLiteOpenHelper instrumentation or real-device upgrade tests.
 """
 from pathlib import Path
@@ -11,9 +11,12 @@ upgrade = source.split("override fun onUpgrade(", 1)[1].split("    private fun c
 statements = re.findall(r'db\.execSQL\("([^"]+)"\)', upgrade)
 assert len(statements) == 8, f"Expected 8 migration statements, found {len(statements)}"
 
-plan_sql = source.split("private fun createPlanTables(", 1)[1].split("    fun inventories():", 1)[0]
+plan_sql = source.split("private fun createPlanTables(", 1)[1].split("    private fun createLibraryTable(", 1)[0]
 plan_statements = re.findall(r'db\.execSQL\("([^"]+)"\)', plan_sql)
 assert len(plan_statements) == 3
+library_sql = source.split('private fun createLibraryTable(', 1)[1].split('    fun inventories():', 1)[0]
+library_statements = re.findall(r'db\.execSQL\("([^"]+)"\)', library_sql)
+assert len(library_statements) == 1
 
 def create_old(version):
     db = sqlite3.connect(":memory:")
@@ -30,22 +33,33 @@ def create_old(version):
     else:
         db.execute("CREATE TABLE shopping (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, checked INTEGER NOT NULL)")
         db.execute("INSERT INTO shopping(name,checked) VALUES ('milk',1)")
-    if version == 3:
+    if version >= 3:
         for stmt in statements[-2:]:
             db.execute(stmt)
+    if version == 4:
+        for stmt in plan_statements:
+            db.execute(stmt)
+        db.execute("INSERT INTO plans(name) VALUES ('Existing plan')")
+        db.execute("INSERT INTO plan_requirements(plan_id,item_id,name,amount) VALUES (1,1,'milk',2)")
     db.commit()
     return db
 
-for version in (1, 2, 3):
+for version in (1, 2, 3, 4):
     db = create_old(version)
     with db:
-        for stmt in (statements if version == 1 else statements[-2:] if version == 2 else []) + plan_statements:
+        for stmt in (statements if version == 1 else statements[-2:] if version == 2 else []) + (plan_statements if version < 4 else []) + library_statements:
             db.execute(stmt)
     assert db.execute("SELECT id,list_id,name,checked,amount,item_id FROM shopping").fetchall() == [(1,1,'milk',1,1,None)]
     assert db.execute("SELECT quantity FROM items WHERE id=1").fetchone() == (2,)
     db.execute("INSERT INTO shopping(list_id,name,checked,amount,item_id) VALUES (1,'more milk',0,3,1)")
     assert db.execute("PRAGMA foreign_key_check").fetchall() == []
-    db.execute("INSERT INTO plans(name) VALUES ('Project')")
+    if version == 4:
+        assert db.execute("SELECT name FROM plans").fetchall() == [("Existing plan",)]
+        assert db.execute("SELECT item_id,amount FROM plan_requirements").fetchall() == [(1,2)]
+        db.execute("DELETE FROM plans")
+    db.execute("INSERT INTO library_names(name_key,name) VALUES ('milk','Milk')")
+    assert db.execute("SELECT name FROM library_names").fetchall() == [("Milk",)]
+    db.execute("INSERT INTO plans(id,name) VALUES (1,'Project')")
     db.execute("INSERT INTO plan_requirements(plan_id,item_id,name,amount) VALUES (1,1,'milk',4)")
     db.execute("DELETE FROM items WHERE id=1")
     assert db.execute("SELECT item_id,name,amount FROM plan_requirements").fetchall() == [(None,'milk',4)]
@@ -54,4 +68,4 @@ for version in (1, 2, 3):
     assert db.execute("PRAGMA foreign_key_check").fetchall() == []
     assert db.execute("SELECT item_id FROM shopping WHERE name='more milk'").fetchone() == (None,)
     db.close()
-print("PASS: v1/v2/v3 shopping and stock preserved in v4; detached plan materials and cascade tested")
+print("PASS: v1/v2/v3/v4 shopping, stock and existing plans preserved in v5; detached plan materials and cascade tested")

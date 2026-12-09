@@ -6,7 +6,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** Validated in-memory representation of one versioned export. */
-data class RestorePreview(val inventories: Int, val items: Int, val lists: Int, val entries: Int, val plans: Int = 0, val materials: Int = 0)
+data class RestorePreview(val inventories: Int, val items: Int, val lists: Int, val entries: Int, val plans: Int = 0, val materials: Int = 0, val libraryNames: Int = 0)
 private data class InventoryRow(val id: Long, val name: String)
 private data class ItemRow(val id: Long, val inventoryId: Long, val name: String, val quantity: Int, val minimum: Int)
 private data class ListRow(val id: Long, val name: String)
@@ -17,13 +17,14 @@ private data class ParsedSnapshot(
     val lists: List<ListRow>,
     val entries: List<EntryRow>,
     val plans: List<SavedPlan>,
-    val materials: List<PlanMaterial>
+    val materials: List<PlanMaterial>,
+    val libraryNames: List<String>
 ) {
-    fun preview() = RestorePreview(inventories.size, items.size, lists.size, entries.size, plans.size, materials.size)
+    fun preview() = RestorePreview(inventories.size, items.size, lists.size, entries.size, plans.size, materials.size, libraryNames.size)
 }
 
 /**
- * Version 1 and 2 snapshot restore.
+ * Version 1 through 3 snapshot restore.
  * Validation is completed before ANY writes. Replacement happens in one SQLite transaction,
  * with foreign keys enabled; a failure rolls back all changes.
  * Does NOT merge data and does NOT change database schema version.
@@ -42,7 +43,7 @@ object InventoryRestore {
         db.beginTransaction()
         try {
             // Children before parents; use explicit IDs to preserve references.
-            for (table in listOf("plan_requirements", "plans", "shopping", "items", "shopping_lists", "inventories")) {
+            for (table in listOf("library_names", "plan_requirements", "plans", "shopping", "items", "shopping_lists", "inventories")) {
                 db.delete(table, null, null)
             }
             for (inv in data.inventories) db.insertOrThrow("inventories", null, ContentValues().apply {
@@ -68,6 +69,7 @@ object InventoryRestore {
                 put("amount", material.amount)
                 if (material.itemId != null) put("item_id", material.itemId)
             })
+            for (name in data.libraryNames) check(PersonalLibrary(db).save(name))
             // Defensive FK verification (in addition to enabled FK enforcement).
             db.rawQuery("PRAGMA foreign_key_check", null).use {
                 check(!it.moveToFirst()) { "Restored database contains invalid references" }
@@ -131,7 +133,11 @@ object InventoryRestore {
         require(materials.all { it.planId in planIds && (it.itemId == null || it.itemId in itemIds) }) {
             "Material references missing plan/item"
         }
-        return ParsedSnapshot(inventories, items, lists, entries, plans, materials)
+        val libraryNames = if (version < 3) emptyList() else array(root, "library_names").map { row ->
+            LibraryName.display(name(row))
+        }
+        require(libraryNames.map(LibraryName::key).toSet().size == libraryNames.size) { "Duplicate reusable names" }
+        return ParsedSnapshot(inventories, items, lists, entries, plans, materials, libraryNames)
     }
 
     private fun name(row: JSONObject): String {

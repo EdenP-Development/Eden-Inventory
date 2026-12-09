@@ -71,7 +71,7 @@ class MainActivity : Activity() {
     private fun beginExport() {
         AlertDialog.Builder(this)
             .setTitle("Export a copy of your data?")
-            .setMessage("The JSON file includes inventory, shopping entries and saved plans in readable, unencrypted text. Choose a safe destination. Export is available; restoring this file requires using the separate Restore option and replacing current data.")
+            .setMessage("The JSON file includes inventory, shopping entries, saved plans and reusable library names in readable, unencrypted text. Choose a safe destination. Export is available; restoring this file requires using the separate Restore option and replacing current data.")
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Choose location") { _, _ ->
                 val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
@@ -107,7 +107,7 @@ class MainActivity : Activity() {
     private fun beginRestore() {
         AlertDialog.Builder(this)
             .setTitle("Restore saved data?")
-            .setMessage("Choose an Eden Inventory JSON export. After validation you can confirm replacement of ALL current inventories, shopping lists and saved plans. This cannot be undone. Export your current data first.")
+            .setMessage("Choose an Eden Inventory JSON export. After validation you can confirm replacement of ALL current inventories, shopping lists, saved plans and reusable library names. Older backups without a library will clear it. This cannot be undone. Export your current data first.")
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Choose file") { _, _ ->
                 val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
@@ -138,7 +138,7 @@ class MainActivity : Activity() {
             val preview = InventoryRestore.preview(text)
             AlertDialog.Builder(this)
                 .setTitle("Replace current data?")
-                .setMessage("Validated export contains ${preview.inventories} inventories, ${preview.items} items, ${preview.lists} shopping lists, ${preview.entries} shopping entries, ${preview.plans} plans and ${preview.materials} plan materials. ALL current app data will be replaced. Existing inventory links and quantities will change. This cannot be undone.")
+                .setMessage("Validated export contains ${preview.inventories} inventories, ${preview.items} items, ${preview.lists} shopping lists, ${preview.entries} shopping entries, ${preview.plans} plans and ${preview.materials} plan materials and ${preview.libraryNames} reusable names. Older backups without library entries will clear the library. ALL current app data will be replaced. Existing inventory links and quantities will change. This cannot be undone.")
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton("Replace everything") { _, _ ->
                     try {
