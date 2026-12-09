@@ -1,3 +1,6 @@
+## INV-04I-B — Shared smart entry
+Stacked on #35. Native AutoCompleteTextView used for stock item create/edit, shopping create/edit and plan material create/edit. Single adapter filter per dialog, local snapshot, literal bounded LibraryName matching, free text remains valid. Choosing a name changes text only, not quantities, stock IDs or links. Explicit user-facing library save/remove screen is next (C); until then suggestions require seeded library data. CI and actual keyboard/dropdown interaction pending. Parent #34/#35 verify jobs passed; emulator checks still running at inspection. No signed candidate or release.
+
 ## INV-04I-A2/A3 — Local storage and recovery
 Stacked on PR #34. Additive v5 library_names table and explicit PersonalLibrary save/remove/list/suggest; export v3 includes names, restore v1–v3 validates normalized uniqueness before atomic replacement, warns older backups clear library. Migration rehearsal extended v1–v4; instrumentation added for round trip, duplicates and legacy replacement. CI pending; inspect older fixtures for version assumptions and verify before merge. No autocomplete UI or signed build yet. Build 100004 additional emulator retry passed both jobs (47868960720); physical full acceptance remains open.
 
