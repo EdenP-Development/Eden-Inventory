@@ -7,6 +7,7 @@ import android.view.ViewGroup
 import android.widget.Button
 import android.widget.TextView
 import androidx.test.core.app.ActivityScenario
+import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.*
@@ -118,16 +119,35 @@ class FirstUseUiTest {
         context.deleteDatabase("eden_inventory.db")
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
-                val header = text(activity, "Data & backup")
-                assertTrue("Data and backup should be an enabled button", header is Button && header.isEnabled)
+                val header = text(activity, "Menu")
+                assertTrue("Menu should be an enabled button", header is Button && header.isEnabled)
                 assertFalse("Export should not occupy primary header",
                     views(activity.window.decorView).filterIsInstance<Button>()
                         .any { it.text.toString() == "Export data" })
                 assertFalse("Restore should not occupy primary header",
                     views(activity.window.decorView).filterIsInstance<Button>()
                         .any { it.text.toString() == "Restore data" })
-                press(activity, "Data & backup")
+                assertFalse("Backup should not occupy primary header",
+                    views(activity.window.decorView).filterIsInstance<Button>()
+                        .any { it.text.toString() == "Data & backup" })
+                press(activity, "Menu")
             }
+            val instrumentation = InstrumentationRegistry.getInstrumentation()
+            instrumentation.waitForIdleSync()
+            fun tapDialog(label: String) {
+                val automation = instrumentation.uiAutomation
+                val node = automation.rootInActiveWindow?.findAccessibilityNodeInfosByText(label)
+                    ?.firstOrNull { it.text?.toString() == label }
+                    ?: throw AssertionError("Missing dialog action: $label")
+                assertTrue("Dialog action failed: $label", node.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK) ||
+                    node.parent?.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK) == true)
+                instrumentation.waitForIdleSync()
+            }
+            tapDialog("Data & backup")
+            val root = instrumentation.uiAutomation.rootInActiveWindow
+                ?: throw AssertionError("Backup dialog missing")
+            assertTrue(root.findAccessibilityNodeInfosByText("Export data").isNotEmpty())
+            assertTrue(root.findAccessibilityNodeInfosByText("Restore data").isNotEmpty())
         }
     }
 
