@@ -7,6 +7,7 @@ import android.view.ViewGroup
 import android.widget.Button
 import android.widget.TextView
 import androidx.test.core.app.ActivityScenario
+import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.*
@@ -118,15 +119,51 @@ class FirstUseUiTest {
         context.deleteDatabase("eden_inventory.db")
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
-                val header = text(activity, "Data & backup")
-                assertTrue("Data and backup should be an enabled button", header is Button && header.isEnabled)
+                val header = text(activity, "Menu")
+                assertTrue("Menu should be an enabled button", header is Button && header.isEnabled)
                 assertFalse("Export should not occupy primary header",
                     views(activity.window.decorView).filterIsInstance<Button>()
                         .any { it.text.toString() == "Export data" })
                 assertFalse("Restore should not occupy primary header",
                     views(activity.window.decorView).filterIsInstance<Button>()
                         .any { it.text.toString() == "Restore data" })
-                press(activity, "Data & backup")
+                assertFalse("Backup should not occupy primary header",
+                    views(activity.window.decorView).filterIsInstance<Button>()
+                        .any { it.text.toString() == "Data & backup" })
+                press(activity, "Menu")
+            }
+            val instrumentation = InstrumentationRegistry.getInstrumentation()
+            val automation = instrumentation.uiAutomation
+            val original = automation.serviceInfo
+            val originalFlags = original.flags
+            try {
+                original.flags = originalFlags or android.accessibilityservice.AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+                automation.serviceInfo = original
+                fun awaitDialogAction(label: String): android.view.accessibility.AccessibilityNodeInfo {
+                    val deadline = android.os.SystemClock.uptimeMillis() + 15000
+                    do {
+                        instrumentation.waitForIdleSync()
+                        val roots = automation.windows.mapNotNull { it.root } + listOfNotNull(automation.rootInActiveWindow)
+                        for (root in roots) {
+                            val node = root.findAccessibilityNodeInfosByText(label).firstOrNull {
+                                it.text?.toString() == label && it.isVisibleToUser &&
+                                    it.packageName?.toString() == "com.edenpractical.inventory"
+                            }
+                            if (node != null) return node
+                        }
+                        android.os.SystemClock.sleep(150)
+                    } while (android.os.SystemClock.uptimeMillis() < deadline)
+                    throw AssertionError("Missing visible dialog action: $label")
+                }
+                val backup = awaitDialogAction("Data & backup")
+                assertTrue("Backup menu action failed",
+                    backup.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK) ||
+                    backup.parent?.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK) == true)
+                assertNotNull(awaitDialogAction("Export data"))
+                assertNotNull(awaitDialogAction("Restore data"))
+            } finally {
+                original.flags = originalFlags
+                automation.serviceInfo = original
             }
         }
     }

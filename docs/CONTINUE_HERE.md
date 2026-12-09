@@ -1,3 +1,9 @@
+## INV-04I-C1 — Dialog verification retry
+PRs #34, #35 and #36 merged after their exact-head CI passed; main 52743dcb. PR #37 retargeted to main. Original backup header selector failed after intentional Menu move; revised active-window-only check also failed (48229781200, Missing dialog action: Data & backup). Updated test polls visible app-owned accessibility nodes across interactive windows for up to 15 seconds, restores automation flags, retains actual click and export/restore assertions. Hypothesis is window visibility/timing, not yet confirmed. No production change or weakened gate. Await exact-head CI; next C2 remember/search, no new signed APK.
+
+## INV-04I-C1 — Personal library management
+Stacked on #36. Compact shared Menu opens Personal library or existing Data & backup. Library lists explicitly saved names, supports validated addition with duplicate feedback and confirmed removal without changing inventory/shopping/plan records. Existing autocomplete consumes saved names when forms reopen. Management search and in-form remember action remain follow-up (C2); no suppliers/favorites yet. CI and physical dialog/keyboard checks pending; review existing UI selectors for moved backup action. Parents #34–36 still undergoing CI. No new APK.
+
 ## INV-04I-B — Shared smart entry
 Stacked on #35. Native AutoCompleteTextView used for stock item create/edit, shopping create/edit and plan material create/edit. Single adapter filter per dialog, local snapshot, literal bounded LibraryName matching, free text remains valid. Choosing a name changes text only, not quantities, stock IDs or links. Explicit user-facing library save/remove screen is next (C); until then suggestions require seeded library data. CI and actual keyboard/dropdown interaction pending. Parent #34/#35 verify jobs passed; emulator checks still running at inspection. No signed candidate or release.
 
