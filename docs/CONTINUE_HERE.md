@@ -1,3 +1,6 @@
+## INV-04I-C2B — Library search
+Stacked on #38 exact head 3bc9b916. Native searchable list with literal case-insensitive substring filter, count and empty states, confirmation of the actual filtered name, query retained after removal. JVM search tests added. Existing autocomplete remains prefix-based. No schema changes. Parents #37/#38 CI running at inspection. Exact-head CI and physical keyboard/large-font review pending; next integrate parents in order, verify actual remember/search interactions and request intermediate signed candidate before supplier expansion.
+
 ## INV-04I-C2A — Remember names during normal entry
 Stacked on #37 exact head ea732645. Added unchecked Remember this name option to inventory item create/edit, shopping entry create/edit and plan material create/edit. Optional save occurs only after successful primary record write; duplicate names are harmless, optional failure reported separately to avoid retrying committed record. No schema changes, automatic stock linking or quantity changes. Parent verify job passed, emulator running (49208081619). New exact-head CI and physical checkbox/dialog acceptance pending; next C2B library search and interaction regression, then integrated signed candidate before suppliers. No new APK.
 
