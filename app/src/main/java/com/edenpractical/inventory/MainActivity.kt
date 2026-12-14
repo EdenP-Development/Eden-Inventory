@@ -389,6 +389,23 @@ class MainActivity : Activity() {
         else Toast.makeText(this, "Quantity cannot go below zero or exceed the allowed range.", Toast.LENGTH_SHORT).show()
     }
 
+    private fun rememberNameOption(container: LinearLayout) = android.widget.CheckBox(this).apply {
+        text = "Remember this name"
+        isChecked = false
+        container.addView(this)
+    }
+
+    // Run only after the primary record has saved. A failed optional library write
+    // must not invite the user to retry an already successful stock/list insertion.
+    private fun rememberAfterSave(option: android.widget.CheckBox, name: String) {
+        if (!option.isChecked) return
+        try {
+            PersonalLibrary(store.writableDatabase).save(name)
+        } catch (_: Exception) {
+            Toast.makeText(this, "Record saved, but the reusable name could not be saved.", Toast.LENGTH_LONG).show()
+        }
+    }
+
     private fun reusableNameField(): AutoCompleteTextView {
         val names = PersonalLibrary(store.readableDatabase).names()
         return AutoCompleteTextView(this).apply {
@@ -452,6 +469,7 @@ class MainActivity : Activity() {
         addField(layout, "Item name", name)
         addField(layout, "Quantity on hand", quantity)
         addField(layout, "Low-stock threshold", minimum)
+        val remember = rememberNameOption(layout)
         val builder = AlertDialog.Builder(this).setTitle(if (existing == null) "Add item" else "Edit item")
             .setView(scrollFields(layout)).setNegativeButton("Cancel", null).setPositiveButton("Save", null)
         if (existing != null) builder.setNeutralButton("Delete", null)
@@ -468,6 +486,7 @@ class MainActivity : Activity() {
                     } else {
                         check(store.updateItem(existing.id, activeInventoryId, name.text.toString(), q, min))
                     }
+                    rememberAfterSave(remember, name.text.toString())
                     dialog.dismiss(); draw()
                 } catch (e: Exception) {
                     Toast.makeText(this, "Could not save item.", Toast.LENGTH_SHORT).show()
@@ -582,6 +601,7 @@ class MainActivity : Activity() {
         }
         addField(container, "Item name", name)
         addField(container, "Quantity to buy", amount)
+        val remember = rememberNameOption(container)
         val dialog = AlertDialog.Builder(this).setTitle("Edit shopping item")
             .setView(scrollFields(container)).setNegativeButton("Cancel", null)
             .setPositiveButton("Save", null).create()
@@ -593,6 +613,7 @@ class MainActivity : Activity() {
                     Toast.makeText(this, "Enter a name and positive whole-number amount.", Toast.LENGTH_SHORT).show()
                 } else try {
                     if (store.updateShoppingEntry(entry.id, entry.listId, title, count)) {
+                        rememberAfterSave(remember, name.text.toString())
                         dialog.dismiss(); draw()
                     } else Toast.makeText(this, "Item no longer exists.", Toast.LENGTH_SHORT).show()
                 } catch (e: Exception) {
@@ -620,6 +641,7 @@ class MainActivity : Activity() {
         }
         addField(container, "Item name", name)
         addField(container, "Quantity to buy", amount)
+        val remember = rememberNameOption(container)
         val dialog = AlertDialog.Builder(this).setTitle("Add to shopping list")
             .setView(scrollFields(container)).setNegativeButton("Cancel", null)
             .setPositiveButton("Add", null).create()
@@ -631,6 +653,7 @@ class MainActivity : Activity() {
                     Toast.makeText(this, "Enter a name and positive whole-number amount.", Toast.LENGTH_SHORT).show()
                 } else try {
                     store.addShopping(activeShoppingListId, title, count, linked?.id)
+                    rememberAfterSave(remember, name.text.toString())
                     dialog.dismiss(); draw()
                 } catch (e: Exception) {
                     Toast.makeText(this, "Could not add this entry.", Toast.LENGTH_SHORT).show()
@@ -777,6 +800,7 @@ class MainActivity : Activity() {
         }
         addField(container, "Material name", name)
         addField(container, "Quantity per output", quantity)
+        val remember = rememberNameOption(container)
         val dialog = AlertDialog.Builder(this).setTitle(if (existing == null) "Add material" else "Edit material")
             .setView(scrollFields(container)).setNegativeButton("Cancel", null).setPositiveButton("Save", null).create()
         dialog.setOnShowListener {
@@ -789,6 +813,7 @@ class MainActivity : Activity() {
                     val input = MaterialInput(title, amount, existing?.itemId ?: linked?.id)
                     if (existing == null) plans().addMaterial(planId, input)
                     else check(plans().updateMaterial(planId, existing.id, input))
+                    rememberAfterSave(remember, name.text.toString())
                     dialog.dismiss(); draw()
                 } catch (e: Exception) {
                     Toast.makeText(this, "Could not save material.", Toast.LENGTH_SHORT).show()
