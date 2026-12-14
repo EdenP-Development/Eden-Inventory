@@ -14,6 +14,13 @@ object LibraryName {
 
     fun key(raw: String): String = display(raw).lowercase(Locale.ROOT)
 
+    /** Management search is literal substring matching; blank shows all saved names. */
+    fun search(raw: String, names: List<String>): List<String> {
+        if (raw.isBlank()) return names
+        val term = runCatching { key(raw) }.getOrNull() ?: return emptyList()
+        return names.filter { key(it).contains(term) }
+    }
+
     /** Match literal prefixes, not SQL wildcards or fuzzy stock identities. */
     fun suggestions(raw: String, names: Iterable<String>, limit: Int = 12): List<String> {
         require(limit in 1..50)
