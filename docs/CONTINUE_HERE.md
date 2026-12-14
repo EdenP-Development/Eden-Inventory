@@ -1,3 +1,6 @@
+## INV-04I — Core library integration accepted at PR level
+PR #39 search (49209559950) and #40 playtest documentation (49210304323) both completed successfully and merged; integrated main 43c4e5214ad11943267191ef20f98bda72442c46. Prior #37/#38 already merged after full CI. Core library source now complete for intermediate playtest. See docs/LIBRARY_PLAYTEST.md. Fresh combined-main verification required before requesting stable signing via .github/internal-apk-request.txt; expected next version 100005 subject to signing run number. No new signing request or APK yet. Physical interaction, SAF recovery and compatible upgrade remain open. Supplier/product-reference work follows intermediate candidate.
+
 ## INV-04I-C2B — Library search
 Stacked on #38 exact head 3bc9b916. Native searchable list with literal case-insensitive substring filter, count and empty states, confirmation of the actual filtered name, query retained after removal. JVM search tests added. Existing autocomplete remains prefix-based. No schema changes. Parents #37/#38 CI running at inspection. Exact-head CI and physical keyboard/large-font review pending; next integrate parents in order, verify actual remember/search interactions and request intermediate signed candidate before supplier expansion.
 
