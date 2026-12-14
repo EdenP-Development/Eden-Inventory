@@ -16,6 +16,14 @@ class LibraryNameTest {
         assertEquals(emptyList<String>(), LibraryName.suggestions("x".repeat(101), listOf("X")))
     }
 
+    @Test fun managementSearchMatchesLiteralSubstrings() {
+        val names = listOf("Plywood", "Wood screws", "Milk", "100% cotton")
+        assertEquals(listOf("Plywood", "Wood screws"), LibraryName.search("WOOD", names))
+        assertEquals(names, LibraryName.search(" ", names))
+        assertEquals(listOf("100% cotton"), LibraryName.search("%", names))
+        assertTrue(LibraryName.search("fence", names).isEmpty())
+    }
+
     @Test fun invalidNamesRejected() {
         assertTrue(runCatching { LibraryName.display(" ") }.isFailure)
         assertTrue(runCatching { LibraryName.display("a\nb") }.isFailure)

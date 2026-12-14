@@ -79,27 +79,61 @@ class MainActivity : Activity() {
             }.setNegativeButton("Close", null))
     }
 
-    private fun showLibrary() {
+    private fun showLibrary(query: String = "") {
         val library = PersonalLibrary(store.writableDatabase)
         val names = library.names()
-        val builder = AlertDialog.Builder(this).setTitle("Personal library")
-            .setPositiveButton("Add name") { _, _ -> promptLibraryName() }
-            .setNegativeButton("Close", null)
-        if (names.isEmpty()) {
-            builder.setMessage("Save frequently used item and material names here. Suggestions appear as you type. No inventory quantities are changed.")
-        } else {
-            builder.setItems(names.toTypedArray()) { _, index ->
-                val name = names[index]
-                AlertDialog.Builder(this).setTitle(name)
-                    .setMessage("Remove this saved suggestion? Existing inventory, shopping and plan records will not change.")
-                    .setNegativeButton("Cancel") { _, _ -> showLibrary() }
-                    .setPositiveButton("Remove") { _, _ ->
-                        library.remove(name)
-                        showLibrary()
-                    }.show()
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad(), 0, pad(), 0)
+        }
+        val search = EditText(this).apply {
+            hint = "Search saved names"
+            isSingleLine = true
+            setText(query)
+        }
+        addField(container, "Search library", search)
+        val status = label("")
+        container.addView(status)
+        val list = android.widget.ListView(this)
+        container.addView(list, LinearLayout.LayoutParams(-1, dp(240)))
+        val adapter = ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, mutableListOf<String>())
+        list.adapter = adapter
+        fun refresh() {
+            val matches = LibraryName.search(search.text.toString(), names)
+            adapter.setNotifyOnChange(false)
+            adapter.clear()
+            adapter.addAll(matches)
+            adapter.notifyDataSetChanged()
+            status.text = when {
+                names.isEmpty() -> "Save frequently used names to reuse them later."
+                matches.isEmpty() -> "No matching names."
+                else -> "${matches.size} of ${names.size} saved names"
             }
         }
-        builder.show()
+        val dialog = AlertDialog.Builder(this).setTitle("Personal library")
+            .setView(container)
+            .setPositiveButton("Add name") { _, _ -> promptLibraryName() }
+            .setNegativeButton("Close", null).create()
+        list.setOnItemClickListener { _, _, position, _ ->
+            val name = adapter.getItem(position) ?: return@setOnItemClickListener
+            val currentQuery = search.text.toString()
+            AlertDialog.Builder(this).setTitle(name)
+                .setMessage("Remove this saved suggestion? Existing inventory, shopping and plan records will not change.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Remove") { _, _ ->
+                    library.remove(name)
+                    dialog.dismiss()
+                    showLibrary(currentQuery)
+                }.show()
+        }
+        search.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { refresh() }
+            override fun afterTextChanged(s: android.text.Editable?) {}
+        })
+        refresh()
+        dialog.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
+        dialog.show()
     }
 
     private fun promptLibraryName() {
