@@ -61,11 +61,22 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
+    // Track only the currently presented menu for deterministic native UI verification.
+    internal var activeMenuDialog: AlertDialog? = null
+        private set
+
+    private fun presentMenu(builder: AlertDialog.Builder) {
+        val dialog = builder.create()
+        dialog.setOnDismissListener { if (activeMenuDialog === dialog) activeMenuDialog = null }
+        activeMenuDialog = dialog
+        dialog.show()
+    }
+
     private fun showAppMenu() {
-        AlertDialog.Builder(this).setTitle("Eden Inventory")
+        presentMenu(AlertDialog.Builder(this).setTitle("Eden Inventory")
             .setItems(arrayOf("Personal library", "Data & backup")) { _, which ->
                 if (which == 0) showLibrary() else showDataBackupMenu()
-            }.setNegativeButton("Close", null).show()
+            }.setNegativeButton("Close", null))
     }
 
     private fun showLibrary() {
@@ -123,13 +134,12 @@ class MainActivity : Activity() {
     }
 
     private fun showDataBackupMenu() {
-        AlertDialog.Builder(this)
+        presentMenu(AlertDialog.Builder(this)
             .setTitle("Data & backup")
             .setItems(arrayOf("Export data", "Restore data")) { _, which ->
                 if (which == 0) beginExport() else beginRestore()
             }
-            .setNegativeButton("Close", null)
-            .show()
+            .setNegativeButton("Close", null))
     }
 
     private fun beginExport() {
