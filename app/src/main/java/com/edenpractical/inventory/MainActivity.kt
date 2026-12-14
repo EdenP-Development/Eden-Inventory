@@ -61,14 +61,85 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
+    // Track only the currently presented menu for deterministic native UI verification.
+    internal var activeMenuDialog: AlertDialog? = null
+        private set
+
+    private fun presentMenu(builder: AlertDialog.Builder) {
+        val dialog = builder.create()
+        dialog.setOnDismissListener { if (activeMenuDialog === dialog) activeMenuDialog = null }
+        activeMenuDialog = dialog
+        dialog.show()
+    }
+
+    private fun showAppMenu() {
+        presentMenu(AlertDialog.Builder(this).setTitle("Eden Inventory")
+            .setItems(arrayOf("Personal library", "Data & backup")) { _, which ->
+                if (which == 0) showLibrary() else showDataBackupMenu()
+            }.setNegativeButton("Close", null))
+    }
+
+    private fun showLibrary() {
+        val library = PersonalLibrary(store.writableDatabase)
+        val names = library.names()
+        val builder = AlertDialog.Builder(this).setTitle("Personal library")
+            .setPositiveButton("Add name") { _, _ -> promptLibraryName() }
+            .setNegativeButton("Close", null)
+        if (names.isEmpty()) {
+            builder.setMessage("Save frequently used item and material names here. Suggestions appear as you type. No inventory quantities are changed.")
+        } else {
+            builder.setItems(names.toTypedArray()) { _, index ->
+                val name = names[index]
+                AlertDialog.Builder(this).setTitle(name)
+                    .setMessage("Remove this saved suggestion? Existing inventory, shopping and plan records will not change.")
+                    .setNegativeButton("Cancel") { _, _ -> showLibrary() }
+                    .setPositiveButton("Remove") { _, _ ->
+                        library.remove(name)
+                        showLibrary()
+                    }.show()
+            }
+        }
+        builder.show()
+    }
+
+    private fun promptLibraryName() {
+        val input = EditText(this).apply { hint = "Item or material name"; isSingleLine = true }
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad(), 0, pad(), 0)
+        }
+        addField(container, "Reusable name", input)
+        val dialog = AlertDialog.Builder(this).setTitle("Save reusable name")
+            .setView(scrollFields(container))
+            .setNegativeButton("Cancel") { _, _ -> showLibrary() }
+            .setPositiveButton("Save", null).create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                try {
+                    val added = PersonalLibrary(store.writableDatabase).save(input.text.toString())
+                    if (!added) {
+                        input.error = "This name is already saved."
+                    } else {
+                        dialog.dismiss()
+                        showLibrary()
+                    }
+                } catch (_: IllegalArgumentException) {
+                    input.error = "Enter a valid name of 1–100 characters."
+                } catch (_: Exception) {
+                    input.error = "Could not save this name."
+                }
+            }
+        }
+        dialog.show()
+    }
+
     private fun showDataBackupMenu() {
-        AlertDialog.Builder(this)
+        presentMenu(AlertDialog.Builder(this)
             .setTitle("Data & backup")
             .setItems(arrayOf("Export data", "Restore data")) { _, which ->
                 if (which == 0) beginExport() else beginRestore()
             }
-            .setNegativeButton("Close", null)
-            .show()
+            .setNegativeButton("Close", null))
     }
 
     private fun beginExport() {
@@ -184,7 +255,7 @@ class MainActivity : Activity() {
             setTypeface(null, Typeface.BOLD)
             setTextColor(0xFF202826.toInt())
         }
-        root.addView(row(heading, action("Data & backup") { showDataBackupMenu() }.apply {
+        root.addView(row(heading, action("Menu") { showAppMenu() }.apply {
             isAllCaps = false
             textSize = 12f
             minWidth = 0

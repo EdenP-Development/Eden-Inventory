@@ -118,15 +118,33 @@ class FirstUseUiTest {
         context.deleteDatabase("eden_inventory.db")
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
-                val header = text(activity, "Data & backup")
-                assertTrue("Data and backup should be an enabled button", header is Button && header.isEnabled)
+                val header = text(activity, "Menu")
+                assertTrue("Menu should be an enabled button", header is Button && header.isEnabled)
                 assertFalse("Export should not occupy primary header",
                     views(activity.window.decorView).filterIsInstance<Button>()
                         .any { it.text.toString() == "Export data" })
                 assertFalse("Restore should not occupy primary header",
                     views(activity.window.decorView).filterIsInstance<Button>()
                         .any { it.text.toString() == "Restore data" })
-                press(activity, "Data & backup")
+                assertFalse("Backup should not occupy primary header",
+                    views(activity.window.decorView).filterIsInstance<Button>()
+                        .any { it.text.toString() == "Data & backup" })
+                press(activity, "Menu")
+                val menu = checkNotNull(activity.activeMenuDialog)
+                assertTrue(menu.isShowing)
+                val choices = menu.listView
+                val index = (0 until choices.adapter.count).first {
+                    choices.adapter.getItem(it).toString() == "Data & backup"
+                }
+                assertTrue(choices.performItemClick(
+                    choices.adapter.getView(index, null, choices), index, choices.adapter.getItemId(index)))
+                val backup = checkNotNull(activity.activeMenuDialog)
+                assertNotSame(menu, backup)
+                assertTrue(backup.isShowing)
+                val actions = backup.listView.adapter
+                assertEquals(listOf("Export data", "Restore data"),
+                    (0 until actions.count).map { actions.getItem(it).toString() })
+                backup.dismiss()
             }
         }
     }
