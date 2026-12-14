@@ -7,7 +7,6 @@ import android.view.ViewGroup
 import android.widget.Button
 import android.widget.TextView
 import androidx.test.core.app.ActivityScenario
-import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.*
@@ -131,39 +130,21 @@ class FirstUseUiTest {
                     views(activity.window.decorView).filterIsInstance<Button>()
                         .any { it.text.toString() == "Data & backup" })
                 press(activity, "Menu")
-            }
-            val instrumentation = InstrumentationRegistry.getInstrumentation()
-            val automation = instrumentation.uiAutomation
-            val original = automation.serviceInfo
-            val originalFlags = original.flags
-            try {
-                original.flags = originalFlags or android.accessibilityservice.AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
-                automation.serviceInfo = original
-                fun awaitDialogAction(label: String): android.view.accessibility.AccessibilityNodeInfo {
-                    val deadline = android.os.SystemClock.uptimeMillis() + 15000
-                    do {
-                        instrumentation.waitForIdleSync()
-                        val roots = automation.windows.mapNotNull { it.root } + listOfNotNull(automation.rootInActiveWindow)
-                        for (root in roots) {
-                            val node = root.findAccessibilityNodeInfosByText(label).firstOrNull {
-                                it.text?.toString() == label && it.isVisibleToUser &&
-                                    it.packageName?.toString() == "com.edenpractical.inventory"
-                            }
-                            if (node != null) return node
-                        }
-                        android.os.SystemClock.sleep(150)
-                    } while (android.os.SystemClock.uptimeMillis() < deadline)
-                    throw AssertionError("Missing visible dialog action: $label")
+                val menu = checkNotNull(activity.activeMenuDialog)
+                assertTrue(menu.isShowing)
+                val choices = menu.listView
+                val index = (0 until choices.adapter.count).first {
+                    choices.adapter.getItem(it).toString() == "Data & backup"
                 }
-                val backup = awaitDialogAction("Data & backup")
-                assertTrue("Backup menu action failed",
-                    backup.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK) ||
-                    backup.parent?.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK) == true)
-                assertNotNull(awaitDialogAction("Export data"))
-                assertNotNull(awaitDialogAction("Restore data"))
-            } finally {
-                original.flags = originalFlags
-                automation.serviceInfo = original
+                assertTrue(choices.performItemClick(
+                    choices.adapter.getView(index, null, choices), index, choices.adapter.getItemId(index)))
+                val backup = checkNotNull(activity.activeMenuDialog)
+                assertNotSame(menu, backup)
+                assertTrue(backup.isShowing)
+                val actions = backup.listView.adapter
+                assertEquals(listOf("Export data", "Restore data"),
+                    (0 until actions.count).map { actions.getItem(it).toString() })
+                backup.dismiss()
             }
         }
     }
