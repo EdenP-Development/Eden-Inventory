@@ -1,3 +1,6 @@
+## INV-04I-D2A — Clean product integration
+Original #44 head f599d476 passed CI 49622532474 but conflicts with corrected supplier ancestry. Exact ProductReference.kt and ProductReferenceTest.kt transferred onto #45 head af434840; original branches preserved. Fresh combined CI required. Product persistence remains next after integration; no signed APK or schema change here.
+
 ## INV-04I-D1C — Clean integration branch
 Original #43 history conflict remains despite identical corrected migration files. This branch starts at verified supplier-storage merge cf96c219 and carries the exact supplier UI and reconciled handoff from 3ea10ebb. Original branches preserved; no force push. Fresh CI required; supersede #43 only after replacement is recorded. Product contract #44 must follow corrected integration base.
 
