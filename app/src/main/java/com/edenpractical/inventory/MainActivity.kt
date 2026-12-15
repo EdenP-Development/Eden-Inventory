@@ -999,9 +999,13 @@ class MainActivity : Activity() {
             }
             page.addView(label("Materials per output", true))
         }
+        val productReferences = SavedProducts(store.readableDatabase).all().associateBy { it.id }
         materials.forEach { material ->
             val link = if (material.itemId == null) "Not linked to stock" else "Linked to inventory"
             page.addView(label("${material.name} × ${material.amount}"))
+            productReferences[material.productId]?.let { product ->
+                page.addView(action("Product: ${product.reference.name}") { showMaterialProductDetails(product) })
+            }
             page.addView(row(label(link), action("Edit") { promptPlanMaterial(selected.id, material) },
                 action("Remove") {
                     AlertDialog.Builder(this).setTitle("Remove material?")
@@ -1023,6 +1027,27 @@ class MainActivity : Activity() {
                 }.setNegativeButton("Cancel", null).show()
     }
 
+    private fun productChoiceLabel(product: SavedProduct): String {
+        val ref = product.reference
+        val supplier = SavedSuppliers(store.readableDatabase).all().firstOrNull { it.id == ref.supplierId }
+        return listOfNotNull(ref.name, supplier?.reference?.name, ref.sku, ref.specifications, "#${product.id}").joinToString(" · ")
+    }
+
+    private fun showMaterialProductDetails(product: SavedProduct) {
+        val builder = AlertDialog.Builder(this).setTitle("Product details")
+            .setMessage(productChoiceLabel(product) + (product.reference.url?.let { "\n\n$it" } ?: ""))
+            .setNegativeButton("Close", null)
+        if (product.reference.url != null) builder.setPositiveButton("Open link") { _, _ ->
+            try {
+                val url = checkNotNull(ReferenceUrl.optional(product.reference.url))
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE))
+            } catch (_: Exception) {
+                Toast.makeText(this, "Could not open product link.", Toast.LENGTH_SHORT).show()
+            }
+        }
+        builder.show()
+    }
+
     private fun promptPlanMaterial(planId: Long, existing: PlanMaterial? = null, linked: StockItem? = null) {
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1038,6 +1063,30 @@ class MainActivity : Activity() {
         }
         addField(container, "Material name", name)
         addField(container, "Quantity per output", quantity)
+        var productId = existing?.productId
+        val productStatus = label("")
+        fun refreshProduct() {
+            val product = SavedProducts(store.readableDatabase).all().firstOrNull { it.id == productId }
+            productStatus.text = product?.let { "Product: " + productChoiceLabel(it) } ?: "No product selected"
+        }
+        container.addView(productStatus)
+        container.addView(action("Choose product") {
+            val products = SavedProducts(store.readableDatabase).all()
+            if (products.isEmpty()) {
+                Toast.makeText(this, "Save a product in Personal library first.", Toast.LENGTH_SHORT).show()
+            } else AlertDialog.Builder(this).setTitle("Choose saved product")
+                .setItems(products.map { productChoiceLabel(it) }.toTypedArray()) { _, index ->
+                    val selection = ProductSelection(name.text.toString(), productId).select(products[index])
+                    productId = selection.productId
+                    if (name.text.toString() != selection.name) name.setText(selection.name)
+                    refreshProduct()
+                }.setNegativeButton("Cancel", null).show()
+        })
+        container.addView(action("Unlink product") {
+            productId = ProductSelection(name.text.toString(), productId).unlink().productId
+            refreshProduct()
+        })
+        refreshProduct()
         val remember = rememberNameOption(container)
         val dialog = AlertDialog.Builder(this).setTitle(if (existing == null) "Add material" else "Edit material")
             .setView(scrollFields(container)).setNegativeButton("Cancel", null).setPositiveButton("Save", null).create()
@@ -1048,7 +1097,7 @@ class MainActivity : Activity() {
                 if (title.isEmpty() || title.length > 100 || amount == null || amount <= 0) {
                     Toast.makeText(this, "Enter a name and positive whole-number quantity.", Toast.LENGTH_SHORT).show()
                 } else try {
-                    val input = MaterialInput(title, amount, existing?.itemId ?: linked?.id)
+                    val input = MaterialInput(title, amount, existing?.itemId ?: linked?.id, productId)
                     if (existing == null) plans().addMaterial(planId, input)
                     else check(plans().updateMaterial(planId, existing.id, input))
                     rememberAfterSave(remember, name.text.toString())

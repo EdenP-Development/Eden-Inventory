@@ -4,8 +4,8 @@ import android.content.ContentValues
 import android.database.sqlite.SQLiteDatabase
 
 data class SavedPlan(val id: Long, val name: String)
-data class PlanMaterial(val id: Long, val planId: Long, val itemId: Long?, val name: String, val amount: Int)
-data class MaterialInput(val name: String, val amount: Int, val itemId: Long? = null)
+data class PlanMaterial(val id: Long, val planId: Long, val itemId: Long?, val name: String, val amount: Int, val productId: Long? = null)
+data class MaterialInput(val name: String, val amount: Int, val itemId: Long? = null, val productId: Long? = null)
 
 /** Local plan storage. Never changes inventory quantities or shopping lists. */
 class SavedPlans(private val db: SQLiteDatabase) {
@@ -14,12 +14,12 @@ class SavedPlans(private val db: SQLiteDatabase) {
     }
 
     fun materials(planId: Long): List<PlanMaterial> = db.rawQuery(
-        "SELECT id,plan_id,item_id,name,amount FROM plan_requirements WHERE plan_id=? ORDER BY id",
+        "SELECT id,plan_id,item_id,name,amount,product_id FROM plan_requirements WHERE plan_id=? ORDER BY id",
         arrayOf(planId.toString())
     ).use { c ->
         buildList {
             while (c.moveToNext()) add(PlanMaterial(c.getLong(0), c.getLong(1),
-                if (c.isNull(2)) null else c.getLong(2), c.getString(3), c.getInt(4)))
+                if (c.isNull(2)) null else c.getLong(2), c.getString(3), c.getInt(4), if (c.isNull(5)) null else c.getLong(5)))
         }
     }
 
@@ -48,10 +48,11 @@ class SavedPlans(private val db: SQLiteDatabase) {
     }
 
     private fun values(input: MaterialInput): ContentValues {
-        require(input.amount > 0 && (input.itemId == null || input.itemId > 0))
+        require(input.amount > 0 && (input.itemId == null || input.itemId > 0) && (input.productId == null || input.productId > 0))
         return ContentValues().apply {
             put("name", validatedName(input.name)); put("amount", input.amount)
             if (input.itemId == null) putNull("item_id") else put("item_id", input.itemId)
+            put("product_id", input.productId)
         }
     }
 }

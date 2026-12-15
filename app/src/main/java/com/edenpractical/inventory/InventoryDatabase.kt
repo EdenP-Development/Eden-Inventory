@@ -10,7 +10,7 @@ data class StockItem(val id: Long, val inventoryId: Long, val name: String, val 
 data class ShoppingList(val id: Long, val name: String)
 data class ShoppingEntry(val id: Long, val listId: Long, val name: String, val checked: Boolean, val amount: Int, val itemId: Long?)
 
-class InventoryDatabase(context: Context) : SQLiteOpenHelper(context, "eden_inventory.db", null, 7) {
+class InventoryDatabase(context: Context) : SQLiteOpenHelper(context, "eden_inventory.db", null, 8) {
     override fun onConfigure(db: SQLiteDatabase) {
         db.setForeignKeyConstraintsEnabled(true)
     }
@@ -26,10 +26,11 @@ class InventoryDatabase(context: Context) : SQLiteOpenHelper(context, "eden_inve
         createLibraryTable(db)
         createSupplierTable(db)
         createProductTable(db)
+        addPlanProductLink(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        if (oldVersion < 1 || oldVersion > 6 || newVersion != 7) throw IllegalStateException("Unsupported migration $oldVersion -> $newVersion")
+        if (oldVersion < 1 || oldVersion > 7 || newVersion != 8) throw IllegalStateException("Unsupported migration $oldVersion -> $newVersion")
         if (oldVersion == 1) {
             // SQLiteOpenHelper wraps onUpgrade in a transaction.
             db.execSQL("CREATE TABLE shopping_lists (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL CHECK(length(trim(name)) > 0))")
@@ -46,7 +47,8 @@ class InventoryDatabase(context: Context) : SQLiteOpenHelper(context, "eden_inve
         if (oldVersion <= 3) createPlanTables(db)
         if (oldVersion <= 4) createLibraryTable(db)
         if (oldVersion <= 5) createSupplierTable(db)
-        createProductTable(db)
+        if (oldVersion <= 6) createProductTable(db)
+        addPlanProductLink(db)
     }
 
     private fun createPlanTables(db: SQLiteDatabase) {
@@ -66,6 +68,11 @@ class InventoryDatabase(context: Context) : SQLiteOpenHelper(context, "eden_inve
     private fun createProductTable(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE products (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL CHECK(length(name) BETWEEN 1 AND 100), supplier_id INTEGER REFERENCES suppliers(id) ON DELETE SET NULL, url TEXT CHECK(url IS NULL OR length(url) BETWEEN 1 AND 2048), sku TEXT CHECK(sku IS NULL OR length(sku) BETWEEN 1 AND 100), specifications TEXT CHECK(specifications IS NULL OR length(specifications) BETWEEN 1 AND 500))")
         db.execSQL("CREATE INDEX products_supplier_id ON products(supplier_id)")
+    }
+
+    private fun addPlanProductLink(db: SQLiteDatabase) {
+        db.execSQL("ALTER TABLE plan_requirements ADD COLUMN product_id INTEGER REFERENCES products(id) ON DELETE SET NULL")
+        db.execSQL("CREATE INDEX plan_requirements_product_id ON plan_requirements(product_id)")
     }
 
     fun inventories(): List<Inventory> = readableDatabase.rawQuery(
