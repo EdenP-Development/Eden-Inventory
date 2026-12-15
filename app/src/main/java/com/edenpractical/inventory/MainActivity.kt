@@ -81,8 +81,8 @@ class MainActivity : Activity() {
 
     private fun showLibraryCategories() {
         presentMenu(AlertDialog.Builder(this).setTitle("Personal library")
-            .setItems(arrayOf("Item names", "Suppliers")) { _, which ->
-                if (which == 0) showLibrary() else showSuppliers()
+            .setItems(arrayOf("Item names", "Suppliers", "Products")) { _, which ->
+                when (which) { 0 -> showLibrary(); 1 -> showSuppliers(); 2 -> showProducts() }
             }.setNegativeButton("Close", null))
     }
 
@@ -174,6 +174,109 @@ class MainActivity : Activity() {
                     name.error = "A supplier with this name already exists."
                 } catch (_: Exception) {
                     Toast.makeText(this, "Could not save supplier.", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+        dialog.show()
+    }
+
+    private fun showProducts() {
+        val products = SavedProducts(store.readableDatabase).all()
+        val suppliers = SavedSuppliers(store.readableDatabase).all().associate { it.id to it.reference.name }
+        val builder = AlertDialog.Builder(this).setTitle("Products")
+            .setPositiveButton("Add product") { _, _ -> promptProduct() }
+            .setNegativeButton("Back") { _, _ -> showLibraryCategories() }
+        if (products.isEmpty()) builder.setMessage("Save specific products for future use. Only a name is required.")
+        else builder.setItems(products.map { product ->
+            val ref = product.reference
+            listOfNotNull(ref.name, suppliers[ref.supplierId], ref.sku, ref.specifications, "#${product.id}").joinToString(" · ")
+        }.toTypedArray()) { _, index -> showProductOptions(products[index]) }
+        presentMenu(builder)
+    }
+
+    private fun showProductOptions(product: SavedProduct) {
+        val ref = product.reference
+        val choices = mutableListOf("Edit product")
+        if (ref.url != null) choices.add("Open product link")
+        choices.add("Remove product")
+        presentMenu(AlertDialog.Builder(this).setTitle(ref.name)
+            .setItems(choices.toTypedArray()) { _, index ->
+                when (choices[index]) {
+                    "Edit product" -> promptProduct(product)
+                    "Open product link" -> {
+                        try {
+                            val url = checkNotNull(ReferenceUrl.optional(ref.url))
+                            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE))
+                        } catch (_: Exception) {
+                            Toast.makeText(this, "Could not open product link.", Toast.LENGTH_SHORT).show()
+                        }
+                        showProducts()
+                    }
+                    "Remove product" -> AlertDialog.Builder(this).setTitle("Remove product?")
+                        .setMessage("Remove ${ref.name} from the library? Existing inventory, shopping and plan records will not change.")
+                        .setNegativeButton("Cancel") { _, _ -> showProducts() }
+                        .setPositiveButton("Remove") { _, _ ->
+                            try { SavedProducts(store.writableDatabase).remove(product.id) }
+                            catch (_: Exception) { Toast.makeText(this, "Could not remove product.", Toast.LENGTH_SHORT).show() }
+                            showProducts()
+                        }.show()
+                }
+            }.setNegativeButton("Back") { _, _ -> showProducts() })
+    }
+
+    private fun promptProduct(existing: SavedProduct? = null) {
+        val ref = existing?.reference
+        val suppliers = SavedSuppliers(store.readableDatabase).all()
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad(), 0, pad(), 0)
+        }
+        fun field(title: String, initial: String?): EditText = EditText(this).apply {
+            isSingleLine = true
+            setText(initial.orEmpty())
+            addField(container, title, this)
+        }
+        val name = field("Product name", ref?.name)
+        container.addView(label("Supplier (optional)"))
+        val supplier = android.widget.Spinner(this)
+        supplier.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item,
+            listOf("No supplier") + suppliers.map { it.reference.name }).apply {
+            setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        }
+        supplier.setSelection((suppliers.indexOfFirst { it.id == ref?.supplierId } + 1).coerceAtLeast(0))
+        container.addView(supplier)
+        val url = field("Product URL (optional)", ref?.url)
+        url.inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+        val sku = field("SKU / Model (optional)", ref?.sku)
+        val specs = field("Specifications (optional)", ref?.specifications)
+        val dialog = AlertDialog.Builder(this).setTitle(if (existing == null) "Add product" else "Edit product")
+            .setView(scrollFields(container))
+            .setNegativeButton("Cancel") { _, _ -> showProducts() }
+            .setPositiveButton("Save", null).create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val title = try { LibraryName.display(name.text.toString()) } catch (_: IllegalArgumentException) {
+                    name.error = "Enter a valid name of 1–100 characters."
+                    return@setOnClickListener
+                }
+                val link = try { ReferenceUrl.optional(url.text.toString()) } catch (_: IllegalArgumentException) {
+                    url.error = "Enter a valid HTTP or HTTPS address, or leave blank."
+                    return@setOnClickListener
+                }
+                val candidate = try {
+                    ProductReference.validated(title, suppliers.getOrNull(supplier.selectedItemPosition - 1)?.id,
+                        link, sku.text.toString(), specs.text.toString())
+                } catch (_: IllegalArgumentException) {
+                    Toast.makeText(this, "Check SKU (100 characters) and specifications (500 characters).", Toast.LENGTH_LONG).show()
+                    return@setOnClickListener
+                }
+                try {
+                    val products = SavedProducts(store.writableDatabase)
+                    if (existing == null) products.add(candidate) else check(products.update(existing.id, candidate))
+                    dialog.dismiss()
+                    showProducts()
+                } catch (_: Exception) {
+                    Toast.makeText(this, "Could not save product.", Toast.LENGTH_SHORT).show()
                 }
             }
         }
