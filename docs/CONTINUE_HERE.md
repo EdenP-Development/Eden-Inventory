@@ -1,3 +1,6 @@
+## INV-04I-D2D-F.2 — Shopping compile corrections
+#53 passed 49643816817 and merged e848d3072cf6b175a9bca2fb4b6c642976f04c3c. #55 corrected fixture run 49646938192 reached Kotlin compile and failed: replacement had added shopping cursor column to StockItem instead of ShoppingEntry; shopping creation referenced undeclared selectedProductId. Corrected exact constructor mappings and initialized shared picker with linked?.productId in creation form. Reviewed actual edited source. No test relaxation. New CI required. #54 still running at inspection; retain exact parent revisions, consolidate only after green checks. No signed build.
+
 ## INV-04I-D2D-F.1 — List reuse rehearsal correction
 Initial #55 run 49644611624 passed migration rehearsal but failed verify_list_reuse.py: obsolete fixture lacked shopping.product_id. Updated fixture with actual FK, linked and unlinked products, explicit assertions for source unchanged, checked reset, amounts preserved, restock link omitted, product link preserved and stock unchanged. No production change, no skipped checks. Corrected CI required; emulator was skipped on failed head db9a2f7e. #53/#54 still active at inspection.
 
