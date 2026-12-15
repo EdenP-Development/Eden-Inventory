@@ -6,11 +6,11 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
 data class Inventory(val id: Long, val name: String)
-data class StockItem(val id: Long, val inventoryId: Long, val name: String, val quantity: Int, val minimum: Int)
+data class StockItem(val id: Long, val inventoryId: Long, val name: String, val quantity: Int, val minimum: Int, val productId: Long? = null)
 data class ShoppingList(val id: Long, val name: String)
 data class ShoppingEntry(val id: Long, val listId: Long, val name: String, val checked: Boolean, val amount: Int, val itemId: Long?)
 
-class InventoryDatabase(context: Context) : SQLiteOpenHelper(context, "eden_inventory.db", null, 8) {
+class InventoryDatabase(context: Context) : SQLiteOpenHelper(context, "eden_inventory.db", null, 9) {
     override fun onConfigure(db: SQLiteDatabase) {
         db.setForeignKeyConstraintsEnabled(true)
     }
@@ -27,10 +27,11 @@ class InventoryDatabase(context: Context) : SQLiteOpenHelper(context, "eden_inve
         createSupplierTable(db)
         createProductTable(db)
         addPlanProductLink(db)
+        addInventoryProductLink(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        if (oldVersion < 1 || oldVersion > 7 || newVersion != 8) throw IllegalStateException("Unsupported migration $oldVersion -> $newVersion")
+        if (oldVersion < 1 || oldVersion > 8 || newVersion != 9) throw IllegalStateException("Unsupported migration $oldVersion -> $newVersion")
         if (oldVersion == 1) {
             // SQLiteOpenHelper wraps onUpgrade in a transaction.
             db.execSQL("CREATE TABLE shopping_lists (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL CHECK(length(trim(name)) > 0))")
@@ -48,7 +49,8 @@ class InventoryDatabase(context: Context) : SQLiteOpenHelper(context, "eden_inve
         if (oldVersion <= 4) createLibraryTable(db)
         if (oldVersion <= 5) createSupplierTable(db)
         if (oldVersion <= 6) createProductTable(db)
-        addPlanProductLink(db)
+        if (oldVersion <= 7) addPlanProductLink(db)
+        addInventoryProductLink(db)
     }
 
     private fun createPlanTables(db: SQLiteDatabase) {
@@ -73,6 +75,11 @@ class InventoryDatabase(context: Context) : SQLiteOpenHelper(context, "eden_inve
     private fun addPlanProductLink(db: SQLiteDatabase) {
         db.execSQL("ALTER TABLE plan_requirements ADD COLUMN product_id INTEGER REFERENCES products(id) ON DELETE SET NULL")
         db.execSQL("CREATE INDEX plan_requirements_product_id ON plan_requirements(product_id)")
+    }
+
+    private fun addInventoryProductLink(db: SQLiteDatabase) {
+        db.execSQL("ALTER TABLE items ADD COLUMN product_id INTEGER REFERENCES products(id) ON DELETE SET NULL")
+        db.execSQL("CREATE INDEX items_product_id ON items(product_id)")
     }
 
     fun inventories(): List<Inventory> = readableDatabase.rawQuery(
@@ -111,19 +118,20 @@ class InventoryDatabase(context: Context) : SQLiteOpenHelper(context, "eden_inve
     }
 
     fun items(inventoryId: Long): List<StockItem> = readableDatabase.rawQuery(
-        "SELECT id,inventory_id,name,quantity,minimum FROM items WHERE inventory_id=? ORDER BY name COLLATE NOCASE,id",
+        "SELECT id,inventory_id,name,quantity,minimum,product_id FROM items WHERE inventory_id=? ORDER BY name COLLATE NOCASE,id",
         arrayOf(inventoryId.toString())
     ).use { cursor ->
         buildList {
-            while (cursor.moveToNext()) add(StockItem(cursor.getLong(0), cursor.getLong(1), cursor.getString(2), cursor.getInt(3), cursor.getInt(4)))
+            while (cursor.moveToNext()) add(StockItem(cursor.getLong(0), cursor.getLong(1), cursor.getString(2), cursor.getInt(3), cursor.getInt(4), if (cursor.isNull(5)) null else cursor.getLong(5)))
         }
     }
 
-    fun addItem(inventoryId: Long, name: String, quantity: Int, minimum: Int) {
+    fun addItem(inventoryId: Long, name: String, quantity: Int, minimum: Int, productId: Long? = null) {
         val value = name.trim()
-        require(value.isNotEmpty() && value.length <= 100 && quantity >= 0 && minimum >= 0)
+        require(value.isNotEmpty() && value.length <= 100 && quantity >= 0 && minimum >= 0 && (productId == null || productId > 0))
         writableDatabase.insertOrThrow("items", null, ContentValues().apply {
             put("inventory_id", inventoryId); put("name", value); put("quantity", quantity); put("minimum", minimum)
+            put("product_id", productId)
         })
     }
 
@@ -146,11 +154,12 @@ class InventoryDatabase(context: Context) : SQLiteOpenHelper(context, "eden_inve
         }
     }
 
-    fun updateItem(id: Long, inventoryId: Long, name: String, quantity: Int, minimum: Int): Boolean {
+    fun updateItem(id: Long, inventoryId: Long, name: String, quantity: Int, minimum: Int, productId: Long? = null): Boolean {
         val value = name.trim()
-        require(value.isNotEmpty() && value.length <= 100 && quantity >= 0 && minimum >= 0)
+        require(value.isNotEmpty() && value.length <= 100 && quantity >= 0 && minimum >= 0 && (productId == null || productId > 0))
         val affected = writableDatabase.update("items", ContentValues().apply {
             put("name", value); put("quantity", quantity); put("minimum", minimum)
+            put("product_id", productId)
         }, "id=? AND inventory_id=?", arrayOf(id.toString(), inventoryId.toString()))
         return affected == 1
     }
