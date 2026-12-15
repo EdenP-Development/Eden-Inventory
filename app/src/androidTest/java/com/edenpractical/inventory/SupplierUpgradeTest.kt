@@ -13,18 +13,19 @@ class SupplierUpgradeTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         context.deleteDatabase("eden_inventory.db")
         try {
-            // Reconstruct v5 from the additive schema: remove only the v6 table.
+            // Reconstruct v5 from the additive schema: remove v7 and v6 tables.
             InventoryDatabase(context).use { store ->
                 val db = store.writableDatabase
                 PersonalLibrary(db).save("Fence posts")
                 store.addItem(store.inventories().single().id, "Milk", 4, 0)
+                db.execSQL("DROP TABLE products")
                 db.execSQL("DROP TABLE suppliers")
                 db.version = 5
             }
             // Reopen through SQLiteOpenHelper, not a simulated sequence of SQL.
             InventoryDatabase(context).use { store ->
                 val db = store.writableDatabase
-                assertEquals(6, db.version)
+                assertEquals(7, db.version)
                 assertEquals(listOf("Fence posts"), PersonalLibrary(db).names())
                 assertEquals(4, store.items(store.inventories().single().id).single().quantity)
                 val suppliers = SavedSuppliers(db)
