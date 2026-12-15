@@ -26,7 +26,7 @@ private data class ParsedSnapshot(
 }
 
 /**
- * Version 1 through 5 snapshot restore.
+ * Version 1 through 6 snapshot restore.
  * Validation is completed before ANY writes. Replacement happens in one SQLite transaction,
  * with foreign keys enabled; a failure rolls back all changes.
  * Does NOT merge data and does NOT change database schema version.
@@ -45,7 +45,7 @@ object InventoryRestore {
         db.beginTransaction()
         try {
             // Children before parents; use explicit IDs to preserve references.
-            for (table in listOf("products", "suppliers", "library_names", "plan_requirements", "plans", "shopping", "items", "shopping_lists", "inventories")) {
+            for (table in listOf("plan_requirements", "products", "suppliers", "library_names", "plans", "shopping", "items", "shopping_lists", "inventories")) {
                 db.delete(table, null, null)
             }
             for (inv in data.inventories) db.insertOrThrow("inventories", null, ContentValues().apply {
@@ -66,11 +66,6 @@ object InventoryRestore {
             for (plan in data.plans) db.insertOrThrow("plans", null, ContentValues().apply {
                 put("id", plan.id); put("name", plan.name)
             })
-            for (material in data.materials) db.insertOrThrow("plan_requirements", null, ContentValues().apply {
-                put("id", material.id); put("plan_id", material.planId); put("name", material.name)
-                put("amount", material.amount)
-                if (material.itemId != null) put("item_id", material.itemId)
-            })
             for (name in data.libraryNames) check(PersonalLibrary(db).save(name))
             for (supplier in data.suppliers) db.insertOrThrow("suppliers", null, ContentValues().apply {
                 put("id", supplier.id)
@@ -85,6 +80,12 @@ object InventoryRestore {
                 put("url", product.reference.url)
                 put("sku", product.reference.sku)
                 put("specifications", product.reference.specifications)
+            })
+            for (material in data.materials) db.insertOrThrow("plan_requirements", null, ContentValues().apply {
+                put("id", material.id); put("plan_id", material.planId); put("name", material.name)
+                put("amount", material.amount)
+                if (material.itemId != null) put("item_id", material.itemId)
+                put("product_id", material.productId)
             })
             // Defensive FK verification (in addition to enabled FK enforcement).
             db.rawQuery("PRAGMA foreign_key_check", null).use {
@@ -142,7 +143,11 @@ object InventoryRestore {
             require(row.has("item_id")) { "Missing item_id" }
             PlanMaterial(number(row, "id", 1, Long.MAX_VALUE), number(row, "plan_id", 1, Long.MAX_VALUE),
                 if (row.isNull("item_id")) null else number(row, "item_id", 1, Long.MAX_VALUE),
-                name(row), number(row, "amount", 1, Int.MAX_VALUE.toLong()).toInt())
+                name(row), number(row, "amount", 1, Int.MAX_VALUE.toLong()).toInt(),
+                if (version < 6) null else {
+                    require(row.has("product_id")) { "Missing product_id" }
+                    if (row.isNull("product_id")) null else number(row, "product_id", 1, Long.MAX_VALUE)
+                })
         }
         require(unique(plans.map { it.id }) && unique(materials.map { it.id })) { "Duplicate plan IDs" }
         val planIds = plans.map { it.id }.toHashSet()
@@ -176,6 +181,8 @@ object InventoryRestore {
         require(products.all { it.reference.supplierId == null || it.reference.supplierId in supplierIds }) {
             "Product references missing supplier"
         }
+        val productIds = products.map { it.id }.toHashSet()
+        require(materials.all { it.productId == null || it.productId in productIds }) { "Material references missing product" }
         return ParsedSnapshot(inventories, items, lists, entries, plans, materials, libraryNames, suppliers, products)
     }
 
