@@ -889,6 +889,7 @@ class MainActivity : Activity() {
         }
         addField(container, "Item name", name)
         addField(container, "Quantity to buy", amount)
+        val selectedProductId = addProductPicker(container, name, linked?.productId)
         val remember = rememberNameOption(container)
         val dialog = AlertDialog.Builder(this).setTitle("Add to shopping list")
             .setView(scrollFields(container)).setNegativeButton("Cancel", null)
