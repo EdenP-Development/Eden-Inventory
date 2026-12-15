@@ -722,7 +722,7 @@ class MainActivity : Activity() {
                     if (existing == null) {
                         store.addItem(activeInventoryId, name.text.toString(), q, min)
                     } else {
-                        check(store.updateItem(existing.id, activeInventoryId, name.text.toString(), q, min))
+                        check(store.updateItem(existing.id, activeInventoryId, name.text.toString(), q, min, existing.productId))
                     }
                     rememberAfterSave(remember, name.text.toString())
                     dialog.dismiss(); draw()

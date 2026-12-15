@@ -8,7 +8,7 @@ import org.json.JSONObject
 /** Validated in-memory representation of one versioned export. */
 data class RestorePreview(val inventories: Int, val items: Int, val lists: Int, val entries: Int, val plans: Int = 0, val materials: Int = 0, val libraryNames: Int = 0, val suppliers: Int = 0, val products: Int = 0)
 private data class InventoryRow(val id: Long, val name: String)
-private data class ItemRow(val id: Long, val inventoryId: Long, val name: String, val quantity: Int, val minimum: Int)
+private data class ItemRow(val id: Long, val inventoryId: Long, val name: String, val quantity: Int, val minimum: Int, val productId: Long?)
 private data class ListRow(val id: Long, val name: String)
 private data class EntryRow(val id: Long, val listId: Long, val name: String, val checked: Int, val amount: Int, val itemId: Long?)
 private data class ParsedSnapshot(
@@ -26,7 +26,7 @@ private data class ParsedSnapshot(
 }
 
 /**
- * Version 1 through 6 snapshot restore.
+ * Version 1 through 7 snapshot restore.
  * Validation is completed before ANY writes. Replacement happens in one SQLite transaction,
  * with foreign keys enabled; a failure rolls back all changes.
  * Does NOT merge data and does NOT change database schema version.
@@ -45,26 +45,11 @@ object InventoryRestore {
         db.beginTransaction()
         try {
             // Children before parents; use explicit IDs to preserve references.
-            for (table in listOf("plan_requirements", "products", "suppliers", "library_names", "plans", "shopping", "items", "shopping_lists", "inventories")) {
+            for (table in listOf("plan_requirements", "shopping", "items", "products", "suppliers", "library_names", "plans", "shopping_lists", "inventories")) {
                 db.delete(table, null, null)
             }
             for (inv in data.inventories) db.insertOrThrow("inventories", null, ContentValues().apply {
                 put("id", inv.id); put("name", inv.name)
-            })
-            for (item in data.items) db.insertOrThrow("items", null, ContentValues().apply {
-                put("id", item.id); put("inventory_id", item.inventoryId); put("name", item.name)
-                put("quantity", item.quantity); put("minimum", item.minimum)
-            })
-            for (list in data.lists) db.insertOrThrow("shopping_lists", null, ContentValues().apply {
-                put("id", list.id); put("name", list.name)
-            })
-            for (entry in data.entries) db.insertOrThrow("shopping", null, ContentValues().apply {
-                put("id", entry.id); put("list_id", entry.listId); put("name", entry.name)
-                put("checked", entry.checked); put("amount", entry.amount)
-                if (entry.itemId != null) put("item_id", entry.itemId)
-            })
-            for (plan in data.plans) db.insertOrThrow("plans", null, ContentValues().apply {
-                put("id", plan.id); put("name", plan.name)
             })
             for (name in data.libraryNames) check(PersonalLibrary(db).save(name))
             for (supplier in data.suppliers) db.insertOrThrow("suppliers", null, ContentValues().apply {
@@ -80,6 +65,22 @@ object InventoryRestore {
                 put("url", product.reference.url)
                 put("sku", product.reference.sku)
                 put("specifications", product.reference.specifications)
+            })
+            for (item in data.items) db.insertOrThrow("items", null, ContentValues().apply {
+                put("id", item.id); put("inventory_id", item.inventoryId); put("name", item.name)
+                put("quantity", item.quantity); put("minimum", item.minimum)
+                put("product_id", item.productId)
+            })
+            for (list in data.lists) db.insertOrThrow("shopping_lists", null, ContentValues().apply {
+                put("id", list.id); put("name", list.name)
+            })
+            for (entry in data.entries) db.insertOrThrow("shopping", null, ContentValues().apply {
+                put("id", entry.id); put("list_id", entry.listId); put("name", entry.name)
+                put("checked", entry.checked); put("amount", entry.amount)
+                if (entry.itemId != null) put("item_id", entry.itemId)
+            })
+            for (plan in data.plans) db.insertOrThrow("plans", null, ContentValues().apply {
+                put("id", plan.id); put("name", plan.name)
             })
             for (material in data.materials) db.insertOrThrow("plan_requirements", null, ContentValues().apply {
                 put("id", material.id); put("plan_id", material.planId); put("name", material.name)
@@ -110,7 +111,11 @@ object InventoryRestore {
         val items = array(root, "items").map { row ->
             ItemRow(number(row, "id", 1, Long.MAX_VALUE), number(row, "inventory_id", 1, Long.MAX_VALUE),
                 name(row), number(row, "quantity", 0, Int.MAX_VALUE.toLong()).toInt(),
-                number(row, "minimum", 0, Int.MAX_VALUE.toLong()).toInt())
+                number(row, "minimum", 0, Int.MAX_VALUE.toLong()).toInt(),
+                if (version < 7) null else {
+                    require(row.has("product_id")) { "Missing product_id" }
+                    if (row.isNull("product_id")) null else number(row, "product_id", 1, Long.MAX_VALUE)
+                })
         }
         val lists = array(root, "shopping_lists").map { row ->
             ListRow(number(row, "id", 1, Long.MAX_VALUE), name(row))
@@ -182,6 +187,7 @@ object InventoryRestore {
             "Product references missing supplier"
         }
         val productIds = products.map { it.id }.toHashSet()
+        require(items.all { it.productId == null || it.productId in productIds }) { "Item references missing product" }
         require(materials.all { it.productId == null || it.productId in productIds }) { "Material references missing product" }
         return ParsedSnapshot(inventories, items, lists, entries, plans, materials, libraryNames, suppliers, products)
     }
