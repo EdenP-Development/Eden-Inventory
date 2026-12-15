@@ -580,6 +580,7 @@ class MainActivity : Activity() {
         page.addView(action("+ Add item") { promptItem() })
         val items = store.items(activeInventoryId)
         page.addView(label(if (items.isEmpty()) "No items yet. Add your first item." else "${items.size} tracked items"))
+        val productReferences = SavedProducts(store.readableDatabase).all().associateBy { it.id }
         items.forEach { item ->
             val status = if (QuantityRules.isLow(item.quantity, item.minimum)) " · LOW" else ""
             val card = LinearLayout(this).apply {
@@ -587,6 +588,9 @@ class MainActivity : Activity() {
                 setPadding(0, pad() / 2, 0, pad() / 2)
             }
             card.addView(label("${item.name} · ${item.quantity} on hand$status"))
+            productReferences[item.productId]?.let { product ->
+                card.addView(action("Product: ${product.reference.name}") { showMaterialProductDetails(product) })
+            }
             val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             controls.addView(action("−") { adjust(item.id, -1) })
             controls.addView(action("+") { adjust(item.id, 1) })
@@ -707,6 +711,7 @@ class MainActivity : Activity() {
         addField(layout, "Item name", name)
         addField(layout, "Quantity on hand", quantity)
         addField(layout, "Low-stock threshold", minimum)
+        val selectedProductId = addProductPicker(layout, name, existing?.productId)
         val remember = rememberNameOption(layout)
         val builder = AlertDialog.Builder(this).setTitle(if (existing == null) "Add item" else "Edit item")
             .setView(scrollFields(layout)).setNegativeButton("Cancel", null).setPositiveButton("Save", null)
@@ -720,9 +725,9 @@ class MainActivity : Activity() {
                     Toast.makeText(this, "Enter a name and valid nonnegative quantities.", Toast.LENGTH_SHORT).show()
                 } else try {
                     if (existing == null) {
-                        store.addItem(activeInventoryId, name.text.toString(), q, min)
+                        store.addItem(activeInventoryId, name.text.toString(), q, min, selectedProductId())
                     } else {
-                        check(store.updateItem(existing.id, activeInventoryId, name.text.toString(), q, min, existing.productId))
+                        check(store.updateItem(existing.id, activeInventoryId, name.text.toString(), q, min, selectedProductId()))
                     }
                     rememberAfterSave(remember, name.text.toString())
                     dialog.dismiss(); draw()
@@ -1048,22 +1053,9 @@ class MainActivity : Activity() {
         builder.show()
     }
 
-    private fun promptPlanMaterial(planId: Long, existing: PlanMaterial? = null, linked: StockItem? = null) {
-        val container = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(pad(), 0, pad(), 0)
-        }
-        val name = reusableNameField().apply {
-            hint = "Material name"; isSingleLine = true
-            setText(existing?.name ?: linked?.name ?: "")
-        }
-        val quantity = EditText(this).apply {
-            hint = "Required quantity"; inputType = 2
-            setText((existing?.amount ?: 1).toString())
-        }
-        addField(container, "Material name", name)
-        addField(container, "Quantity per output", quantity)
-        var productId = existing?.productId
+    /** Shared form-local picker. Its result is read only on explicit record save. */
+    private fun addProductPicker(container: LinearLayout, name: EditText, initialProductId: Long?): () -> Long? {
+        var productId = initialProductId
         val productStatus = label("")
         fun refreshProduct() {
             val product = SavedProducts(store.readableDatabase).all().firstOrNull { it.id == productId }
@@ -1087,6 +1079,25 @@ class MainActivity : Activity() {
             refreshProduct()
         })
         refreshProduct()
+        return { productId }
+    }
+
+    private fun promptPlanMaterial(planId: Long, existing: PlanMaterial? = null, linked: StockItem? = null) {
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad(), 0, pad(), 0)
+        }
+        val name = reusableNameField().apply {
+            hint = "Material name"; isSingleLine = true
+            setText(existing?.name ?: linked?.name ?: "")
+        }
+        val quantity = EditText(this).apply {
+            hint = "Required quantity"; inputType = 2
+            setText((existing?.amount ?: 1).toString())
+        }
+        addField(container, "Material name", name)
+        addField(container, "Quantity per output", quantity)
+        val selectedProductId = addProductPicker(container, name, existing?.productId)
         val remember = rememberNameOption(container)
         val dialog = AlertDialog.Builder(this).setTitle(if (existing == null) "Add material" else "Edit material")
             .setView(scrollFields(container)).setNegativeButton("Cancel", null).setPositiveButton("Save", null).create()
@@ -1097,7 +1108,7 @@ class MainActivity : Activity() {
                 if (title.isEmpty() || title.length > 100 || amount == null || amount <= 0) {
                     Toast.makeText(this, "Enter a name and positive whole-number quantity.", Toast.LENGTH_SHORT).show()
                 } else try {
-                    val input = MaterialInput(title, amount, existing?.itemId ?: linked?.id, productId)
+                    val input = MaterialInput(title, amount, existing?.itemId ?: linked?.id, selectedProductId())
                     if (existing == null) plans().addMaterial(planId, input)
                     else check(plans().updateMaterial(planId, existing.id, input))
                     rememberAfterSave(remember, name.text.toString())
