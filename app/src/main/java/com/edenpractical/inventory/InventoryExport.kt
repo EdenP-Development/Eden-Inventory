@@ -5,13 +5,13 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Portable, human-readable snapshot (format v4).
+ * Portable, human-readable snapshot (format v5).
  * Includes saved plans and materials.
  * The file contains personal inventory data in PLAINTEXT.
  */
 object InventoryExport {
     const val FORMAT = "eden.inventory.export"
-    const val VERSION = 4
+    const val VERSION = 5
 
     fun create(db: SQLiteDatabase): String {
         db.beginTransaction()
@@ -33,6 +33,7 @@ object InventoryExport {
                     arrayOf("id", "plan_id", "item_id", "name", "amount")))
             root.put("library_names", rows(db, "SELECT name FROM library_names ORDER BY name_key", arrayOf("name")))
             root.put("suppliers", rows(db, "SELECT id,name,website FROM suppliers ORDER BY id", arrayOf("id", "name", "website")))
+            root.put("products", rows(db, "SELECT id,name,supplier_id,url,sku,specifications FROM products ORDER BY id", arrayOf("id", "name", "supplier_id", "url", "sku", "specifications")))
             db.setTransactionSuccessful()
             return root.toString(2)
         } finally {
