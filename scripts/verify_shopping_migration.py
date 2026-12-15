@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SQLite rehearsal of Kotlin migration SQL from v1 through v8 to v9.
+"""SQLite rehearsal of Kotlin migration SQL from v1 through v9 to v10.
 Does not replace Android SQLiteOpenHelper instrumentation or real-device upgrade tests.
 """
 from pathlib import Path
@@ -29,10 +29,14 @@ link_sql = source.split('private fun addPlanProductLink(', 1)[1].split('    priv
 link_statements = re.findall(r'db\.execSQL\("([^"]+)"\)', link_sql)
 assert len(link_statements) == 2
 assert "if (oldVersion <= 7) addPlanProductLink(db)" in upgrade
-inventory_link_sql = source.split('private fun addInventoryProductLink(', 1)[1].split('    fun inventories():', 1)[0]
+inventory_link_sql = source.split('private fun addInventoryProductLink(', 1)[1].split('    private fun addShoppingProductLink(', 1)[0]
 inventory_link_statements = re.findall(r'db\.execSQL\("([^"]+)"\)', inventory_link_sql)
 assert len(inventory_link_statements) == 2
-assert re.search(r"^\s*addInventoryProductLink\(db\)\s*$", upgrade, re.M)
+assert "if (oldVersion <= 8) addInventoryProductLink(db)" in upgrade
+shopping_link_sql = source.split('private fun addShoppingProductLink(', 1)[1].split('    fun inventories():', 1)[0]
+shopping_link_statements = re.findall(r'db\.execSQL\("([^"]+)"\)', shopping_link_sql)
+assert len(shopping_link_statements) == 2
+assert re.search(r"^\s*addShoppingProductLink\(db\)\s*$", upgrade, re.M)
 
 def create_old(version):
     db = sqlite3.connect(":memory:")
@@ -69,17 +73,21 @@ def create_old(version):
         for stmt in product_statements:
             db.execute(stmt)
         db.execute("INSERT INTO products(id,name,supplier_id) VALUES (9,'Existing product',7)")
-    if version == 8:
+    if version >= 8:
         for stmt in link_statements:
             db.execute(stmt)
         db.execute("UPDATE plan_requirements SET product_id=9")
+    if version == 9:
+        for stmt in inventory_link_statements:
+            db.execute(stmt)
+        db.execute("UPDATE items SET product_id=9")
     db.commit()
     return db
 
-for version in (1, 2, 3, 4, 5, 6, 7, 8):
+for version in (1, 2, 3, 4, 5, 6, 7, 8, 9):
     db = create_old(version)
     with db:
-        for stmt in (statements if version == 1 else statements[-2:] if version == 2 else []) + (plan_statements if version < 4 else []) + (library_statements if version < 5 else []) + (supplier_statements if version < 6 else []) + (product_statements if version < 7 else []) + (link_statements if version < 8 else []) + inventory_link_statements:
+        for stmt in (statements if version == 1 else statements[-2:] if version == 2 else []) + (plan_statements if version < 4 else []) + (library_statements if version < 5 else []) + (supplier_statements if version < 6 else []) + (product_statements if version < 7 else []) + (link_statements if version < 8 else []) + (inventory_link_statements if version < 9 else []) + shopping_link_statements:
             db.execute(stmt)
     assert db.execute("SELECT id,list_id,name,checked,amount,item_id FROM shopping").fetchall() == [(1,1,'milk',1,1,None)]
     assert db.execute("SELECT quantity FROM items WHERE id=1").fetchone() == (2,)
@@ -88,7 +96,7 @@ for version in (1, 2, 3, 4, 5, 6, 7, 8):
     if version >= 4:
         assert db.execute("SELECT name FROM plans").fetchall() == [("Existing plan",)]
         assert db.execute("SELECT item_id,amount FROM plan_requirements").fetchall() == [(1,2)]
-        assert db.execute("SELECT product_id FROM plan_requirements").fetchone() == ((9,) if version == 8 else (None,))
+        assert db.execute("SELECT product_id FROM plan_requirements").fetchone() == ((9,) if version >= 8 else (None,))
         db.execute("DELETE FROM plans")
     if version >= 5:
         assert db.execute("SELECT name FROM library_names").fetchall() == [("Posts",)]
@@ -104,9 +112,12 @@ for version in (1, 2, 3, 4, 5, 6, 7, 8):
     assert db.execute("SELECT name FROM library_names ORDER BY name_key").fetchall() == ([("Milk",), ("Posts",)] if version >= 5 else [("Milk",)])
     db.execute("INSERT INTO plans(id,name) VALUES (1,'Project')")
     db.execute("INSERT INTO plan_requirements(plan_id,item_id,name,amount,product_id) VALUES (1,1,'milk',4,?)", (product_id,))
+    assert db.execute("SELECT product_id FROM items WHERE id=1").fetchone() == ((9,) if version == 9 else (None,))
+    db.execute("UPDATE shopping SET product_id=? WHERE id=1", (product_id,))
     db.execute("UPDATE items SET product_id=? WHERE id=1", (product_id,))
     db.execute("DELETE FROM products WHERE id=?", (product_id,))
     assert db.execute("SELECT quantity,product_id FROM items WHERE id=1").fetchone() == (2,None)
+    assert db.execute("SELECT checked,amount,product_id FROM shopping WHERE id=1").fetchone() == (1,1,None)
     assert db.execute("SELECT item_id,amount,product_id FROM plan_requirements").fetchall() == [(1,4,None)]
     db.execute("DELETE FROM items WHERE id=1")
     assert db.execute("SELECT item_id,name,amount FROM plan_requirements").fetchall() == [(None,'milk',4)]
@@ -115,4 +126,4 @@ for version in (1, 2, 3, 4, 5, 6, 7, 8):
     assert db.execute("PRAGMA foreign_key_check").fetchall() == []
     assert db.execute("SELECT item_id FROM shopping WHERE name='more milk'").fetchone() == (None,)
     db.close()
-print("PASS: v1 through v8 records preserved in v9; product supplier detachment tested; detached plan materials and cascade tested")
+print("PASS: v1 through v9 records preserved in v10; product supplier detachment tested; detached plan materials and cascade tested")

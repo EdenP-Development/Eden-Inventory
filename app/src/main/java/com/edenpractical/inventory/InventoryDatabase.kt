@@ -8,9 +8,9 @@ import android.database.sqlite.SQLiteOpenHelper
 data class Inventory(val id: Long, val name: String)
 data class StockItem(val id: Long, val inventoryId: Long, val name: String, val quantity: Int, val minimum: Int, val productId: Long? = null)
 data class ShoppingList(val id: Long, val name: String)
-data class ShoppingEntry(val id: Long, val listId: Long, val name: String, val checked: Boolean, val amount: Int, val itemId: Long?)
+data class ShoppingEntry(val id: Long, val listId: Long, val name: String, val checked: Boolean, val amount: Int, val itemId: Long?, val productId: Long? = null)
 
-class InventoryDatabase(context: Context) : SQLiteOpenHelper(context, "eden_inventory.db", null, 9) {
+class InventoryDatabase(context: Context) : SQLiteOpenHelper(context, "eden_inventory.db", null, 10) {
     override fun onConfigure(db: SQLiteDatabase) {
         db.setForeignKeyConstraintsEnabled(true)
     }
@@ -28,10 +28,11 @@ class InventoryDatabase(context: Context) : SQLiteOpenHelper(context, "eden_inve
         createProductTable(db)
         addPlanProductLink(db)
         addInventoryProductLink(db)
+        addShoppingProductLink(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        if (oldVersion < 1 || oldVersion > 8 || newVersion != 9) throw IllegalStateException("Unsupported migration $oldVersion -> $newVersion")
+        if (oldVersion < 1 || oldVersion > 9 || newVersion != 10) throw IllegalStateException("Unsupported migration $oldVersion -> $newVersion")
         if (oldVersion == 1) {
             // SQLiteOpenHelper wraps onUpgrade in a transaction.
             db.execSQL("CREATE TABLE shopping_lists (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL CHECK(length(trim(name)) > 0))")
@@ -50,7 +51,8 @@ class InventoryDatabase(context: Context) : SQLiteOpenHelper(context, "eden_inve
         if (oldVersion <= 5) createSupplierTable(db)
         if (oldVersion <= 6) createProductTable(db)
         if (oldVersion <= 7) addPlanProductLink(db)
-        addInventoryProductLink(db)
+        if (oldVersion <= 8) addInventoryProductLink(db)
+        addShoppingProductLink(db)
     }
 
     private fun createPlanTables(db: SQLiteDatabase) {
@@ -80,6 +82,11 @@ class InventoryDatabase(context: Context) : SQLiteOpenHelper(context, "eden_inve
     private fun addInventoryProductLink(db: SQLiteDatabase) {
         db.execSQL("ALTER TABLE items ADD COLUMN product_id INTEGER REFERENCES products(id) ON DELETE SET NULL")
         db.execSQL("CREATE INDEX items_product_id ON items(product_id)")
+    }
+
+    private fun addShoppingProductLink(db: SQLiteDatabase) {
+        db.execSQL("ALTER TABLE shopping ADD COLUMN product_id INTEGER REFERENCES products(id) ON DELETE SET NULL")
+        db.execSQL("CREATE INDEX shopping_product_id ON shopping(product_id)")
     }
 
     fun inventories(): List<Inventory> = readableDatabase.rawQuery(
@@ -197,8 +204,8 @@ class InventoryDatabase(context: Context) : SQLiteOpenHelper(context, "eden_inve
                 put("name", value)
             })
             db.execSQL(
-                "INSERT INTO shopping(list_id,name,checked,amount,item_id) " +
-                    "SELECT ?,name,0,amount,NULL FROM shopping WHERE list_id=? ORDER BY id",
+                "INSERT INTO shopping(list_id,name,checked,amount,item_id,product_id) " +
+                    "SELECT ?,name,0,amount,NULL,product_id FROM shopping WHERE list_id=? ORDER BY id",
                 arrayOf(newId, sourceId)
             )
             db.setTransactionSuccessful()
@@ -215,29 +222,30 @@ class InventoryDatabase(context: Context) : SQLiteOpenHelper(context, "eden_inve
     }
 
     /** Edit a shopping entry without changing its inventory link or checked state. */
-    fun updateShoppingEntry(entryId: Long, listId: Long, newName: String, newAmount: Int): Boolean {
+    fun updateShoppingEntry(entryId: Long, listId: Long, newName: String, newAmount: Int, productId: Long? = null): Boolean {
         val value = newName.trim()
-        require(value.isNotEmpty() && value.length <= 100 && newAmount > 0)
+        require(value.isNotEmpty() && value.length <= 100 && newAmount > 0 && (productId == null || productId > 0))
         return writableDatabase.update("shopping",
-            ContentValues().apply { put("name", value); put("amount", newAmount) },
+            ContentValues().apply { put("name", value); put("amount", newAmount); put("product_id", productId) },
             "id=? AND list_id=?", arrayOf(entryId.toString(), listId.toString())) == 1
     }
 
     fun shopping(listId: Long): List<ShoppingEntry> = readableDatabase.rawQuery(
-        "SELECT id,list_id,name,checked,amount,item_id FROM shopping WHERE list_id=? ORDER BY checked ASC,id DESC",
+        "SELECT id,list_id,name,checked,amount,item_id,product_id FROM shopping WHERE list_id=? ORDER BY checked ASC,id DESC",
         arrayOf(listId.toString())
     ).use { cursor ->
         buildList {
-            while (cursor.moveToNext()) add(ShoppingEntry(cursor.getLong(0), cursor.getLong(1), cursor.getString(2), cursor.getInt(3) == 1, cursor.getInt(4), if (cursor.isNull(5)) null else cursor.getLong(5)))
+            while (cursor.moveToNext()) add(ShoppingEntry(cursor.getLong(0), cursor.getLong(1), cursor.getString(2), cursor.getInt(3) == 1, cursor.getInt(4), if (cursor.isNull(5)) null else cursor.getLong(5), if (cursor.isNull(6)) null else cursor.getLong(6)))
         }
     }
 
-    fun addShopping(listId: Long, name: String, amount: Int = 1, itemId: Long? = null) {
+    fun addShopping(listId: Long, name: String, amount: Int = 1, itemId: Long? = null, productId: Long? = null) {
         val value = name.trim()
-        require(value.isNotEmpty() && value.length <= 100 && amount > 0)
+        require(value.isNotEmpty() && value.length <= 100 && amount > 0 && (productId == null || productId > 0))
         writableDatabase.insertOrThrow("shopping", null, ContentValues().apply {
             put("list_id", listId); put("name", value); put("amount", amount)
             if (itemId != null) put("item_id", itemId)
+            put("product_id", productId)
         })
     }
 

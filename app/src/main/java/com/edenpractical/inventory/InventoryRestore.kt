@@ -10,7 +10,7 @@ data class RestorePreview(val inventories: Int, val items: Int, val lists: Int, 
 private data class InventoryRow(val id: Long, val name: String)
 private data class ItemRow(val id: Long, val inventoryId: Long, val name: String, val quantity: Int, val minimum: Int, val productId: Long?)
 private data class ListRow(val id: Long, val name: String)
-private data class EntryRow(val id: Long, val listId: Long, val name: String, val checked: Int, val amount: Int, val itemId: Long?)
+private data class EntryRow(val id: Long, val listId: Long, val name: String, val checked: Int, val amount: Int, val itemId: Long?, val productId: Long?)
 private data class ParsedSnapshot(
     val inventories: List<InventoryRow>,
     val items: List<ItemRow>,
@@ -26,7 +26,7 @@ private data class ParsedSnapshot(
 }
 
 /**
- * Version 1 through 7 snapshot restore.
+ * Version 1 through 8 snapshot restore.
  * Validation is completed before ANY writes. Replacement happens in one SQLite transaction,
  * with foreign keys enabled; a failure rolls back all changes.
  * Does NOT merge data and does NOT change database schema version.
@@ -78,6 +78,7 @@ object InventoryRestore {
                 put("id", entry.id); put("list_id", entry.listId); put("name", entry.name)
                 put("checked", entry.checked); put("amount", entry.amount)
                 if (entry.itemId != null) put("item_id", entry.itemId)
+                put("product_id", entry.productId)
             })
             for (plan in data.plans) db.insertOrThrow("plans", null, ContentValues().apply {
                 put("id", plan.id); put("name", plan.name)
@@ -127,7 +128,11 @@ object InventoryRestore {
                 if (row.isNull("item_id")) {
                     require(row.has("item_id")) { "Missing item_id" }
                     null
-                } else number(row, "item_id", 1, Long.MAX_VALUE))
+                } else number(row, "item_id", 1, Long.MAX_VALUE),
+                if (version < 8) null else {
+                    require(row.has("product_id")) { "Missing product_id" }
+                    if (row.isNull("product_id")) null else number(row, "product_id", 1, Long.MAX_VALUE)
+                })
         }
 
         require(inventories.isNotEmpty() && lists.isNotEmpty()) { "Export needs an inventory and shopping list" }
@@ -187,6 +192,7 @@ object InventoryRestore {
             "Product references missing supplier"
         }
         val productIds = products.map { it.id }.toHashSet()
+        require(entries.all { it.productId == null || it.productId in productIds }) { "Shopping entry references missing product" }
         require(items.all { it.productId == null || it.productId in productIds }) { "Item references missing product" }
         require(materials.all { it.productId == null || it.productId in productIds }) { "Material references missing product" }
         return ParsedSnapshot(inventories, items, lists, entries, plans, materials, libraryNames, suppliers, products)
