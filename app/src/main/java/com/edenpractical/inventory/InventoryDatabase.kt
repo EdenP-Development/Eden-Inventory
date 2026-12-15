@@ -10,7 +10,7 @@ data class StockItem(val id: Long, val inventoryId: Long, val name: String, val 
 data class ShoppingList(val id: Long, val name: String)
 data class ShoppingEntry(val id: Long, val listId: Long, val name: String, val checked: Boolean, val amount: Int, val itemId: Long?)
 
-class InventoryDatabase(context: Context) : SQLiteOpenHelper(context, "eden_inventory.db", null, 5) {
+class InventoryDatabase(context: Context) : SQLiteOpenHelper(context, "eden_inventory.db", null, 6) {
     override fun onConfigure(db: SQLiteDatabase) {
         db.setForeignKeyConstraintsEnabled(true)
     }
@@ -24,10 +24,11 @@ class InventoryDatabase(context: Context) : SQLiteOpenHelper(context, "eden_inve
         db.execSQL("INSERT INTO inventories(name) VALUES ('My Inventory')")
         createPlanTables(db)
         createLibraryTable(db)
+        createSupplierTable(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        if (oldVersion < 1 || oldVersion > 4 || newVersion != 5) throw IllegalStateException("Unsupported migration $oldVersion -> $newVersion")
+        if (oldVersion < 1 || oldVersion > 5 || newVersion != 6) throw IllegalStateException("Unsupported migration $oldVersion -> $newVersion")
         if (oldVersion == 1) {
             // SQLiteOpenHelper wraps onUpgrade in a transaction.
             db.execSQL("CREATE TABLE shopping_lists (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL CHECK(length(trim(name)) > 0))")
@@ -42,7 +43,7 @@ class InventoryDatabase(context: Context) : SQLiteOpenHelper(context, "eden_inve
             db.execSQL("ALTER TABLE shopping ADD COLUMN item_id INTEGER REFERENCES items(id) ON DELETE SET NULL")
         }
         if (oldVersion <= 3) createPlanTables(db)
-        createLibraryTable(db)
+        if (oldVersion <= 4) createLibraryTable(db)
     }
 
     private fun createPlanTables(db: SQLiteDatabase) {
@@ -53,6 +54,10 @@ class InventoryDatabase(context: Context) : SQLiteOpenHelper(context, "eden_inve
 
     private fun createLibraryTable(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE library_names (name_key TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL CHECK(length(name) BETWEEN 1 AND 100))")
+    }
+
+    private fun createSupplierTable(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE suppliers (id INTEGER PRIMARY KEY AUTOINCREMENT, name_key TEXT NOT NULL UNIQUE, name TEXT NOT NULL CHECK(length(name) BETWEEN 1 AND 100), website TEXT CHECK(website IS NULL OR length(website) BETWEEN 1 AND 2048))")
     }
 
     fun inventories(): List<Inventory> = readableDatabase.rawQuery(
