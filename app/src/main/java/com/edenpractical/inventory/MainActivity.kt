@@ -119,7 +119,7 @@ class MainActivity : Activity() {
                         showSuppliers()
                     }
                     "Remove supplier" -> AlertDialog.Builder(this).setTitle("Remove supplier?")
-                        .setMessage("Remove ${supplier.reference.name} from your supplier library? Inventory and shopping records will not change.")
+                        .setMessage("Remove ${supplier.reference.name} from your supplier library? Associated products will remain, but their supplier link will be removed. Inventory and shopping records will not change.")
                         .setNegativeButton("Cancel") { _, _ -> showSuppliers() }
                         .setPositiveButton("Remove") { _, _ ->
                             try {
@@ -280,7 +280,7 @@ class MainActivity : Activity() {
     private fun beginExport() {
         AlertDialog.Builder(this)
             .setTitle("Export a copy of your data?")
-            .setMessage("The JSON file includes inventory, shopping entries, saved plans, reusable library names and suppliers in readable, unencrypted text. Choose a safe destination. Export is available; restoring this file requires using the separate Restore option and replacing current data.")
+            .setMessage("The JSON file includes inventory, shopping entries, saved plans, reusable library names, suppliers and products in readable, unencrypted text. Choose a safe destination. Export is available; restoring this file requires using the separate Restore option and replacing current data.")
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Choose location") { _, _ ->
                 val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
@@ -316,7 +316,7 @@ class MainActivity : Activity() {
     private fun beginRestore() {
         AlertDialog.Builder(this)
             .setTitle("Restore saved data?")
-            .setMessage("Choose an Eden Inventory JSON export. After validation you can confirm replacement of ALL current inventories, shopping lists, saved plans, reusable library names and suppliers. Older backups without these sections will clear them. This cannot be undone. Export your current data first.")
+            .setMessage("Choose an Eden Inventory JSON export. After validation you can confirm replacement of ALL current inventories, shopping lists, saved plans, reusable library names, suppliers and products. Older backups without these sections will clear them. This cannot be undone. Export your current data first.")
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Choose file") { _, _ ->
                 val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
@@ -347,7 +347,7 @@ class MainActivity : Activity() {
             val preview = InventoryRestore.preview(text)
             AlertDialog.Builder(this)
                 .setTitle("Replace current data?")
-                .setMessage("Validated export contains ${preview.inventories} inventories, ${preview.items} items, ${preview.lists} shopping lists, ${preview.entries} shopping entries, ${preview.plans} plans and ${preview.materials} plan materials and ${preview.libraryNames} reusable names and ${preview.suppliers} suppliers. Older backups without library or supplier sections will clear those records. ALL current app data will be replaced. Existing inventory links and quantities will change. This cannot be undone.")
+                .setMessage("Validated export contains ${preview.inventories} inventories, ${preview.items} items, ${preview.lists} shopping lists, ${preview.entries} shopping entries, ${preview.plans} plans and ${preview.materials} plan materials and ${preview.libraryNames} reusable names and ${preview.suppliers} suppliers and ${preview.products} products. Older backups without library, supplier or product sections will clear those records. ALL current app data will be replaced. Existing inventory links and quantities will change. This cannot be undone.")
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton("Replace everything") { _, _ ->
                     try {
