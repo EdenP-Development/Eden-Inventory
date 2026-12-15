@@ -75,8 +75,109 @@ class MainActivity : Activity() {
     private fun showAppMenu() {
         presentMenu(AlertDialog.Builder(this).setTitle("Eden Inventory")
             .setItems(arrayOf("Personal library", "Data & backup")) { _, which ->
-                if (which == 0) showLibrary() else showDataBackupMenu()
+                if (which == 0) showLibraryCategories() else showDataBackupMenu()
             }.setNegativeButton("Close", null))
+    }
+
+    private fun showLibraryCategories() {
+        presentMenu(AlertDialog.Builder(this).setTitle("Personal library")
+            .setItems(arrayOf("Item names", "Suppliers")) { _, which ->
+                if (which == 0) showLibrary() else showSuppliers()
+            }.setNegativeButton("Close", null))
+    }
+
+    private fun showSuppliers() {
+        val suppliers = SavedSuppliers(store.readableDatabase).all()
+        val builder = AlertDialog.Builder(this).setTitle("Suppliers")
+            .setPositiveButton("Add supplier") { _, _ -> promptSupplier() }
+            .setNegativeButton("Back") { _, _ -> showLibraryCategories() }
+        if (suppliers.isEmpty()) {
+            builder.setMessage("Save stores and suppliers you use. Websites are optional.")
+        } else {
+            builder.setItems(suppliers.map { it.reference.name }.toTypedArray()) { _, index ->
+                showSupplierOptions(suppliers[index])
+            }
+        }
+        presentMenu(builder)
+    }
+
+    private fun showSupplierOptions(supplier: SavedSupplier) {
+        val choices = mutableListOf("Edit supplier")
+        if (supplier.reference.website != null) choices.add("Open website")
+        choices.add("Remove supplier")
+        presentMenu(AlertDialog.Builder(this).setTitle(supplier.reference.name)
+            .setItems(choices.toTypedArray()) { _, index ->
+                when (choices[index]) {
+                    "Edit supplier" -> promptSupplier(supplier)
+                    "Open website" -> {
+                        try {
+                            val url = checkNotNull(ReferenceUrl.optional(supplier.reference.website))
+                            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE))
+                        } catch (_: Exception) {
+                            Toast.makeText(this, "Could not open website.", Toast.LENGTH_SHORT).show()
+                        }
+                        showSuppliers()
+                    }
+                    "Remove supplier" -> AlertDialog.Builder(this).setTitle("Remove supplier?")
+                        .setMessage("Remove ${supplier.reference.name} from your supplier library? Inventory and shopping records will not change.")
+                        .setNegativeButton("Cancel") { _, _ -> showSuppliers() }
+                        .setPositiveButton("Remove") { _, _ ->
+                            try {
+                                SavedSuppliers(store.writableDatabase).remove(supplier.id)
+                            } catch (_: Exception) {
+                                Toast.makeText(this, "Could not remove supplier.", Toast.LENGTH_SHORT).show()
+                            }
+                            showSuppliers()
+                        }.show()
+                }
+            }.setNegativeButton("Back") { _, _ -> showSuppliers() })
+    }
+
+    private fun promptSupplier(existing: SavedSupplier? = null) {
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad(), 0, pad(), 0)
+        }
+        val name = EditText(this).apply {
+            isSingleLine = true
+            setText(existing?.reference?.name.orEmpty())
+        }
+        val website = EditText(this).apply {
+            hint = "https://example.com"
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+            isSingleLine = true
+            setText(existing?.reference?.website.orEmpty())
+        }
+        addField(container, "Supplier name", name)
+        addField(container, "Website (optional)", website)
+        val dialog = AlertDialog.Builder(this).setTitle(if (existing == null) "Add supplier" else "Edit supplier")
+            .setView(scrollFields(container))
+            .setNegativeButton("Cancel") { _, _ -> showSuppliers() }
+            .setPositiveButton("Save", null).create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val title = try { LibraryName.display(name.text.toString()) } catch (_: IllegalArgumentException) {
+                    name.error = "Enter a valid name of 1–100 characters."
+                    return@setOnClickListener
+                }
+                val url = try { ReferenceUrl.optional(website.text.toString()) } catch (_: IllegalArgumentException) {
+                    website.error = "Enter a valid HTTP or HTTPS address, or leave blank."
+                    return@setOnClickListener
+                }
+                try {
+                    val suppliers = SavedSuppliers(store.writableDatabase)
+                    if (existing == null) suppliers.add(title, url)
+                    else check(suppliers.update(existing.id, title, url))
+                    dialog.dismiss()
+                    showSuppliers()
+                } catch (_: android.database.sqlite.SQLiteConstraintException) {
+                    name.error = "A supplier with this name already exists."
+                } catch (_: Exception) {
+                    Toast.makeText(this, "Could not save supplier.", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+        dialog.show()
     }
 
     private fun showLibrary(query: String = "") {
@@ -113,7 +214,7 @@ class MainActivity : Activity() {
         val dialog = AlertDialog.Builder(this).setTitle("Personal library")
             .setView(container)
             .setPositiveButton("Add name") { _, _ -> promptLibraryName() }
-            .setNegativeButton("Close", null).create()
+            .setNegativeButton("Back") { _, _ -> showLibraryCategories() }.create()
         list.setOnItemClickListener { _, _, position, _ ->
             val name = adapter.getItem(position) ?: return@setOnItemClickListener
             val currentQuery = search.text.toString()

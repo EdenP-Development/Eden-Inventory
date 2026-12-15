@@ -1,3 +1,12 @@
+## INV-04I-D1C — Clean integration branch
+Original #43 history conflict remains despite identical corrected migration files. This branch starts at verified supplier-storage merge cf96c219 and carries the exact supplier UI and reconciled handoff from 3ea10ebb. Original branches preserved; no force push. Fresh CI required; supersede #43 only after replacement is recorded. Product contract #44 must follow corrected integration base.
+
+## INV-04I-D1C — Corrected parent reconciliation
+PR #42 passed both jobs in 49623134198 and merged at cf96c219d6c8bd0fcc9747ffda4abdb4ac574a6c. PR #43 retargeted to main, copied exact verified migration correction, helper assertion and upgrade test, reconciled handoff preserving both records. Fresh CI required on combined UI head; previous UI success predates corrected migration. #44 must be reconciled after #43. No signed APK requested.
+
+## INV-04I-D1C — Supplier management interface
+Stacked on #42 exact head 8e44c3c. Personal library now opens Item names / Suppliers category chooser, existing item-name search retained, back returns to categories. Supplier list and empty state, explicit add/edit with permanent labels and optional website, normalized duplicate feedback, confirmed removal, explicit validated HTTP(S) browser intent with graceful failure. No implicit requests or inventory links. #42 primary verify passed, emulator queued (49620491721); new UI CI and physical interaction checks pending. Supplier search and richer metadata may follow actual use; next D2 product-reference contract. No schema changes beyond parent or new APK. Keep Build 100005 as baseline, physical recovery still open.
+
 ## INV-04I-D1B — Upgrade regression correction
 During D2B source inspection, found #42 schema v6 onUpgrade omitted createSupplierTable(db) even though onCreate called it and SQL rehearsal manually invoked extracted supplier SQL. Corrected actual upgrade path (1cf7144), added real SQLiteOpenHelper reopen from reconstructed v5 database preserving stock and saved names (bba0fb7), and added helper invocation assertion to SQL rehearsal (b06d6b9). New CI required; no prior green job establishes this fix. Descendant PRs #43/#44 still based on pre-fix source and must incorporate corrected parent before integration and fresh CI. D2B branch created from original #44 head but no product storage edits made; do not build on stale head until parent chain reconciled. Build 100005 unaffected, no new APK. Record reusable migration lesson in hub after verified correction.
 
