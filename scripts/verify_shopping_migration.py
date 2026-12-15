@@ -20,6 +20,7 @@ assert len(library_statements) == 1
 supplier_sql = source.split('private fun createSupplierTable(', 1)[1].split('    fun inventories():', 1)[0]
 supplier_statements = re.findall(r'db\.execSQL\("([^"]+)"\)', supplier_sql)
 assert len(supplier_statements) == 1
+assert re.search(r"^\s*createSupplierTable\(db\)\s*$", upgrade, re.M), "v6 upgrade must invoke supplier table creation"
 
 def create_old(version):
     db = sqlite3.connect(":memory:")
