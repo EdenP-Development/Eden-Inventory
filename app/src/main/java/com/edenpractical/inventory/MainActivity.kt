@@ -1048,7 +1048,7 @@ class MainActivity : Activity() {
                 if (title.isEmpty() || title.length > 100 || amount == null || amount <= 0) {
                     Toast.makeText(this, "Enter a name and positive whole-number quantity.", Toast.LENGTH_SHORT).show()
                 } else try {
-                    val input = MaterialInput(title, amount, existing?.itemId ?: linked?.id)
+                    val input = MaterialInput(title, amount, existing?.itemId ?: linked?.id, existing?.productId)
                     if (existing == null) plans().addMaterial(planId, input)
                     else check(plans().updateMaterial(planId, existing.id, input))
                     rememberAfterSave(remember, name.text.toString())
