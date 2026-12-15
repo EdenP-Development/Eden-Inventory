@@ -129,7 +129,7 @@ class InventoryDatabase(context: Context) : SQLiteOpenHelper(context, "eden_inve
         arrayOf(inventoryId.toString())
     ).use { cursor ->
         buildList {
-            while (cursor.moveToNext()) add(StockItem(cursor.getLong(0), cursor.getLong(1), cursor.getString(2), cursor.getInt(3), cursor.getInt(4), if (cursor.isNull(5)) null else cursor.getLong(5), if (cursor.isNull(6)) null else cursor.getLong(6)))
+            while (cursor.moveToNext()) add(StockItem(cursor.getLong(0), cursor.getLong(1), cursor.getString(2), cursor.getInt(3), cursor.getInt(4), if (cursor.isNull(5)) null else cursor.getLong(5)))
         }
     }
 
@@ -235,7 +235,7 @@ class InventoryDatabase(context: Context) : SQLiteOpenHelper(context, "eden_inve
         arrayOf(listId.toString())
     ).use { cursor ->
         buildList {
-            while (cursor.moveToNext()) add(ShoppingEntry(cursor.getLong(0), cursor.getLong(1), cursor.getString(2), cursor.getInt(3) == 1, cursor.getInt(4), if (cursor.isNull(5)) null else cursor.getLong(5)))
+            while (cursor.moveToNext()) add(ShoppingEntry(cursor.getLong(0), cursor.getLong(1), cursor.getString(2), cursor.getInt(3) == 1, cursor.getInt(4), if (cursor.isNull(5)) null else cursor.getLong(5), if (cursor.isNull(6)) null else cursor.getLong(6)))
         }
     }
 
