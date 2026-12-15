@@ -44,6 +44,7 @@ class InventoryDatabase(context: Context) : SQLiteOpenHelper(context, "eden_inve
         }
         if (oldVersion <= 3) createPlanTables(db)
         if (oldVersion <= 4) createLibraryTable(db)
+        createSupplierTable(db)
     }
 
     private fun createPlanTables(db: SQLiteDatabase) {
