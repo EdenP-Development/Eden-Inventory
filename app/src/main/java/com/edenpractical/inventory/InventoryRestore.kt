@@ -6,7 +6,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** Validated in-memory representation of one versioned export. */
-data class RestorePreview(val inventories: Int, val items: Int, val lists: Int, val entries: Int, val plans: Int = 0, val materials: Int = 0, val libraryNames: Int = 0)
+data class RestorePreview(val inventories: Int, val items: Int, val lists: Int, val entries: Int, val plans: Int = 0, val materials: Int = 0, val libraryNames: Int = 0, val suppliers: Int = 0)
 private data class InventoryRow(val id: Long, val name: String)
 private data class ItemRow(val id: Long, val inventoryId: Long, val name: String, val quantity: Int, val minimum: Int)
 private data class ListRow(val id: Long, val name: String)
@@ -18,13 +18,14 @@ private data class ParsedSnapshot(
     val entries: List<EntryRow>,
     val plans: List<SavedPlan>,
     val materials: List<PlanMaterial>,
-    val libraryNames: List<String>
+    val libraryNames: List<String>,
+    val suppliers: List<SavedSupplier>
 ) {
-    fun preview() = RestorePreview(inventories.size, items.size, lists.size, entries.size, plans.size, materials.size, libraryNames.size)
+    fun preview() = RestorePreview(inventories.size, items.size, lists.size, entries.size, plans.size, materials.size, libraryNames.size, suppliers.size)
 }
 
 /**
- * Version 1 through 3 snapshot restore.
+ * Version 1 through 4 snapshot restore.
  * Validation is completed before ANY writes. Replacement happens in one SQLite transaction,
  * with foreign keys enabled; a failure rolls back all changes.
  * Does NOT merge data and does NOT change database schema version.
@@ -43,7 +44,7 @@ object InventoryRestore {
         db.beginTransaction()
         try {
             // Children before parents; use explicit IDs to preserve references.
-            for (table in listOf("library_names", "plan_requirements", "plans", "shopping", "items", "shopping_lists", "inventories")) {
+            for (table in listOf("suppliers", "library_names", "plan_requirements", "plans", "shopping", "items", "shopping_lists", "inventories")) {
                 db.delete(table, null, null)
             }
             for (inv in data.inventories) db.insertOrThrow("inventories", null, ContentValues().apply {
@@ -70,6 +71,12 @@ object InventoryRestore {
                 if (material.itemId != null) put("item_id", material.itemId)
             })
             for (name in data.libraryNames) check(PersonalLibrary(db).save(name))
+            for (supplier in data.suppliers) db.insertOrThrow("suppliers", null, ContentValues().apply {
+                put("id", supplier.id)
+                put("name", supplier.reference.name)
+                put("name_key", LibraryName.key(supplier.reference.name))
+                put("website", supplier.reference.website)
+            })
             // Defensive FK verification (in addition to enabled FK enforcement).
             db.rawQuery("PRAGMA foreign_key_check", null).use {
                 check(!it.moveToFirst()) { "Restored database contains invalid references" }
@@ -137,7 +144,18 @@ object InventoryRestore {
             LibraryName.display(name(row))
         }
         require(libraryNames.map(LibraryName::key).toSet().size == libraryNames.size) { "Duplicate reusable names" }
-        return ParsedSnapshot(inventories, items, lists, entries, plans, materials, libraryNames)
+        val suppliers = if (version < 4) emptyList() else array(root, "suppliers").map { row ->
+            require(row.has("website")) { "Missing website" }
+            val website = if (row.isNull("website")) null else {
+                val raw = row.get("website")
+                require(raw is String) { "Invalid website type" }
+                raw
+            }
+            SavedSupplier(number(row, "id", 1, Long.MAX_VALUE), SupplierReference.validated(name(row), website))
+        }
+        require(unique(suppliers.map { it.id })) { "Duplicate supplier IDs" }
+        require(suppliers.map { LibraryName.key(it.reference.name) }.toSet().size == suppliers.size) { "Duplicate supplier names" }
+        return ParsedSnapshot(inventories, items, lists, entries, plans, materials, libraryNames, suppliers)
     }
 
     private fun name(row: JSONObject): String {
