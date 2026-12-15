@@ -6,7 +6,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** Validated in-memory representation of one versioned export. */
-data class RestorePreview(val inventories: Int, val items: Int, val lists: Int, val entries: Int, val plans: Int = 0, val materials: Int = 0, val libraryNames: Int = 0, val suppliers: Int = 0)
+data class RestorePreview(val inventories: Int, val items: Int, val lists: Int, val entries: Int, val plans: Int = 0, val materials: Int = 0, val libraryNames: Int = 0, val suppliers: Int = 0, val products: Int = 0)
 private data class InventoryRow(val id: Long, val name: String)
 private data class ItemRow(val id: Long, val inventoryId: Long, val name: String, val quantity: Int, val minimum: Int)
 private data class ListRow(val id: Long, val name: String)
@@ -19,13 +19,14 @@ private data class ParsedSnapshot(
     val plans: List<SavedPlan>,
     val materials: List<PlanMaterial>,
     val libraryNames: List<String>,
-    val suppliers: List<SavedSupplier>
+    val suppliers: List<SavedSupplier>,
+    val products: List<SavedProduct>
 ) {
-    fun preview() = RestorePreview(inventories.size, items.size, lists.size, entries.size, plans.size, materials.size, libraryNames.size, suppliers.size)
+    fun preview() = RestorePreview(inventories.size, items.size, lists.size, entries.size, plans.size, materials.size, libraryNames.size, suppliers.size, products.size)
 }
 
 /**
- * Version 1 through 4 snapshot restore.
+ * Version 1 through 5 snapshot restore.
  * Validation is completed before ANY writes. Replacement happens in one SQLite transaction,
  * with foreign keys enabled; a failure rolls back all changes.
  * Does NOT merge data and does NOT change database schema version.
@@ -44,7 +45,7 @@ object InventoryRestore {
         db.beginTransaction()
         try {
             // Children before parents; use explicit IDs to preserve references.
-            for (table in listOf("suppliers", "library_names", "plan_requirements", "plans", "shopping", "items", "shopping_lists", "inventories")) {
+            for (table in listOf("products", "suppliers", "library_names", "plan_requirements", "plans", "shopping", "items", "shopping_lists", "inventories")) {
                 db.delete(table, null, null)
             }
             for (inv in data.inventories) db.insertOrThrow("inventories", null, ContentValues().apply {
@@ -76,6 +77,14 @@ object InventoryRestore {
                 put("name", supplier.reference.name)
                 put("name_key", LibraryName.key(supplier.reference.name))
                 put("website", supplier.reference.website)
+            })
+            for (product in data.products) db.insertOrThrow("products", null, ContentValues().apply {
+                put("id", product.id)
+                put("name", product.reference.name)
+                put("supplier_id", product.reference.supplierId)
+                put("url", product.reference.url)
+                put("sku", product.reference.sku)
+                put("specifications", product.reference.specifications)
             })
             // Defensive FK verification (in addition to enabled FK enforcement).
             db.rawQuery("PRAGMA foreign_key_check", null).use {
@@ -155,7 +164,27 @@ object InventoryRestore {
         }
         require(unique(suppliers.map { it.id })) { "Duplicate supplier IDs" }
         require(suppliers.map { LibraryName.key(it.reference.name) }.toSet().size == suppliers.size) { "Duplicate supplier names" }
-        return ParsedSnapshot(inventories, items, lists, entries, plans, materials, libraryNames, suppliers)
+        val products = if (version < 5) emptyList() else array(root, "products").map { row ->
+            require(row.has("supplier_id")) { "Missing supplier_id" }
+            val supplierId = if (row.isNull("supplier_id")) null else number(row, "supplier_id", 1, Long.MAX_VALUE)
+            SavedProduct(number(row, "id", 1, Long.MAX_VALUE), ProductReference.validated(
+                name(row), supplierId, optionalString(row, "url"), optionalString(row, "sku"),
+                optionalString(row, "specifications")))
+        }
+        require(unique(products.map { it.id })) { "Duplicate product IDs" }
+        val supplierIds = suppliers.map { it.id }.toHashSet()
+        require(products.all { it.reference.supplierId == null || it.reference.supplierId in supplierIds }) {
+            "Product references missing supplier"
+        }
+        return ParsedSnapshot(inventories, items, lists, entries, plans, materials, libraryNames, suppliers, products)
+    }
+
+    private fun optionalString(row: JSONObject, key: String): String? {
+        require(row.has(key)) { "Missing $key" }
+        if (row.isNull(key)) return null
+        val value = row.get(key)
+        require(value is String) { "Invalid $key type" }
+        return value
     }
 
     private fun name(row: JSONObject): String {
