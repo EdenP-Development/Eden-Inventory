@@ -798,12 +798,16 @@ class MainActivity : Activity() {
         val entries = store.shopping(activeShoppingListId)
         page.addView(label(if (entries.isEmpty()) "Your list is empty. Add milk, bread, or anything else." else
             "${entries.count { !it.checked }} still to get"))
+        val productReferences = SavedProducts(store.readableDatabase).all().associateBy { it.id }
         entries.forEach { entry ->
             val entryCard = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(0, pad() / 2, 0, pad() / 2)
             }
             entryCard.addView(label((if (entry.checked) "✓ " else "○ ") + entry.name + " × " + entry.amount))
+            productReferences[entry.productId]?.let { product ->
+                entryCard.addView(action("Product: ${product.reference.name}") { showMaterialProductDetails(product) })
+            }
             // Keep frequent actions together without consuming two full rows per item.
             // The labels remain explicit and each action still has an Android-sized hit target.
             entryCard.addView(row(
@@ -844,6 +848,7 @@ class MainActivity : Activity() {
         }
         addField(container, "Item name", name)
         addField(container, "Quantity to buy", amount)
+        val selectedProductId = addProductPicker(container, name, entry.productId)
         val remember = rememberNameOption(container)
         val dialog = AlertDialog.Builder(this).setTitle("Edit shopping item")
             .setView(scrollFields(container)).setNegativeButton("Cancel", null)
@@ -855,7 +860,7 @@ class MainActivity : Activity() {
                 if (title.isEmpty() || title.length > 100 || count == null || count <= 0) {
                     Toast.makeText(this, "Enter a name and positive whole-number amount.", Toast.LENGTH_SHORT).show()
                 } else try {
-                    if (store.updateShoppingEntry(entry.id, entry.listId, title, count)) {
+                    if (store.updateShoppingEntry(entry.id, entry.listId, title, count, selectedProductId())) {
                         rememberAfterSave(remember, name.text.toString())
                         dialog.dismiss(); draw()
                     } else Toast.makeText(this, "Item no longer exists.", Toast.LENGTH_SHORT).show()
@@ -895,7 +900,7 @@ class MainActivity : Activity() {
                 if (title.isEmpty() || title.length > 100 || count == null || count <= 0) {
                     Toast.makeText(this, "Enter a name and positive whole-number amount.", Toast.LENGTH_SHORT).show()
                 } else try {
-                    store.addShopping(activeShoppingListId, title, count, linked?.id)
+                    store.addShopping(activeShoppingListId, title, count, linked?.id, selectedProductId())
                     rememberAfterSave(remember, name.text.toString())
                     dialog.dismiss(); draw()
                 } catch (e: Exception) {
