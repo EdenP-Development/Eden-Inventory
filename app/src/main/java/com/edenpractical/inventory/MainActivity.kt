@@ -935,15 +935,10 @@ class MainActivity : Activity() {
             })
             val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             listOf(
-                action("Edit") { promptShoppingEntryEdit(entry) }.apply { contentDescription = "Edit ${entry.name}" },
                 action(if (entry.checked) "Undo" else "Got it") {
                     store.setShoppingChecked(entry.id, !entry.checked); draw()
                 }.apply { styleAction(this, primary = !entry.checked); contentDescription = if (entry.checked) "Undo ${entry.name}" else "Got it: ${entry.name}" },
-                action("Remove") {
-                    AlertDialog.Builder(this).setTitle("Remove ${entry.name}?")
-                        .setPositiveButton("Remove") { _, _ -> store.deleteShopping(entry.id); draw() }
-                        .setNegativeButton("Cancel", null).show()
-                }.apply { contentDescription = "Remove ${entry.name}" }
+                action("Options") { shoppingEntryOptions(entry) }.apply { contentDescription = "Options for ${entry.name}" }
             ).forEachIndexed { index, button ->
                 button.minWidth = 0
                 button.minimumWidth = 0
@@ -968,6 +963,16 @@ class MainActivity : Activity() {
             }
             page.addView(entryCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
         }
+    }
+
+    private fun shoppingEntryOptions(entry: ShoppingEntry) {
+        presentMenu(AlertDialog.Builder(this).setTitle(entry.name)
+            .setItems(arrayOf("Edit", "Remove")) { _, index ->
+                if (index == 0) promptShoppingEntryEdit(entry)
+                else AlertDialog.Builder(this).setTitle("Remove ${entry.name}?")
+                    .setPositiveButton("Remove") { _, _ -> store.deleteShopping(entry.id); draw() }
+                    .setNegativeButton("Cancel", null).show()
+            }.setNegativeButton("Cancel", null))
     }
 
     private fun shoppingListOptions(selected: ShoppingList) {
