@@ -919,41 +919,67 @@ class MainActivity : Activity() {
         })
         val entries = store.shopping(activeShoppingListId)
         page.addView(label(if (entries.isEmpty()) "Your list is empty. Add milk, bread, or anything else." else
-            "${entries.count { !it.checked }} still to get"))
+            "${entries.count { !it.checked }} still to get · ${entries.count { it.checked }} completed"))
         val productReferences = SavedProducts(store.readableDatabase).all().associateBy { it.id }
+        val inventoryNames = store.inventories().flatMap { inventory ->
+            store.items(inventory.id).map { it.id to inventory.name }
+        }.toMap()
+        var previousChecked: Boolean? = null
         entries.forEach { entry ->
+            if (previousChecked != entry.checked) {
+                page.addView(label(if (entry.checked) "Completed" else "To get", true))
+                previousChecked = entry.checked
+            }
             val entryCard = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(0, pad() / 2, 0, pad() / 2)
+                background = InventoryVisuals.shape(InventoryVisuals.surface, dp(12).toFloat(), dp(1))
+                setPadding(dp(12), dp(8), dp(12), dp(12))
             }
-            entryCard.addView(label((if (entry.checked) "✓ " else "○ ") + entry.name + " × " + entry.amount))
-            productReferences[entry.productId]?.let { product ->
-                entryCard.addView(action("Product: ${product.reference.name}") { showMaterialProductDetails(product) })
-            }
-            // Keep frequent actions together without consuming two full rows per item.
-            // The labels remain explicit and each action still has an Android-sized hit target.
-            entryCard.addView(row(
-                action("Edit") { promptShoppingEntryEdit(entry) },
+            entryCard.addView(label((if (entry.checked) "✓ " else "○ ") + entry.name + " × " + entry.amount, true).apply {
+                if (entry.checked) {
+                    paintFlags = paintFlags or android.graphics.Paint.STRIKE_THRU_TEXT_FLAG
+                    setTextColor(InventoryVisuals.muted)
+                }
+            })
+            entryCard.addView(label(if (entry.itemId == null) "No inventory link" else
+                "Linked to ${inventoryNames[entry.itemId] ?: "inventory"}").apply {
+                textSize = 14f
+                setTextColor(InventoryVisuals.muted)
+            })
+            val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            listOf(
+                action("Edit") { promptShoppingEntryEdit(entry) }.apply { contentDescription = "Edit ${entry.name}" },
                 action(if (entry.checked) "Undo" else "Got it") {
                     store.setShoppingChecked(entry.id, !entry.checked); draw()
-                },
+                }.apply { styleAction(this, primary = !entry.checked); contentDescription = if (entry.checked) "Undo ${entry.name}" else "Got it: ${entry.name}" },
                 action("Remove") {
                     AlertDialog.Builder(this).setTitle("Remove ${entry.name}?")
                         .setPositiveButton("Remove") { _, _ -> store.deleteShopping(entry.id); draw() }
                         .setNegativeButton("Cancel", null).show()
-                }
-            ))
+                }.apply { contentDescription = "Remove ${entry.name}" }
+            ).forEachIndexed { index, button ->
+                button.minWidth = 0
+                button.minimumWidth = 0
+                controls.addView(button, LinearLayout.LayoutParams(0, -2, 1f).apply {
+                    if (index > 0) marginStart = dp(8)
+                })
+            }
+            entryCard.addView(controls, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })
             if (entry.itemId != null && entry.checked) {
                 entryCard.addView(action("Restock inventory") {
                     AlertDialog.Builder(this).setTitle("Add ${entry.amount} to stock?")
                         .setMessage("This updates the linked inventory item once. Unchecking alone never changes stock.")
                         .setPositiveButton("Confirm") { _, _ ->
-                            if (store.confirmRestock(entry.id, activeShoppingListId)) draw()
+                            if (store.confirmRestock(entry.id, entry.listId)) draw()
                             else Toast.makeText(this, "Unable to restock. Check the item and quantity.", Toast.LENGTH_SHORT).show()
                         }.setNegativeButton("Cancel", null).show()
-                })
+                }.apply { styleAction(this, primary = true) }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
             }
-            page.addView(entryCard)
+            productReferences[entry.productId]?.let { product ->
+                entryCard.addView(action("Product: ${product.reference.name}") { showMaterialProductDetails(product) },
+                    LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+            }
+            page.addView(entryCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
         }
     }
 
