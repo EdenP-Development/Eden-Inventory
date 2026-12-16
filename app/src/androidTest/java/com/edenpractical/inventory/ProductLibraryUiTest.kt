@@ -66,7 +66,11 @@ class ProductLibraryUiTest {
                     choose(activity, "Remove favorite")
                     assertEquals(listOf(board, post), choices(activity))
                     activity.activeMenuDialog?.dismiss()
-                    press(activity, "Product: Post")
+                    assertFalse(views(activity.window.decorView).filterIsInstance<Button>()
+                        .any { it.text.toString() == "Product: Post" })
+                    press(activity, "Options")
+                    assertEquals(listOf("Edit item", "Product: Post"), choices(activity))
+                    choose(activity, "Product: Post")
                 }
             }
             InventoryDatabase(context).use { store ->

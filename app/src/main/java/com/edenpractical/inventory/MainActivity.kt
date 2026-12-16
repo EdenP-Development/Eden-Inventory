@@ -179,23 +179,27 @@ class MainActivity : Activity() {
         dialog.show()
     }
 
-    private fun showProducts() {
+    private fun showProducts(query: String = "") {
         val preferences = ProductPreferences(store.readableDatabase).all()
-        val products = LibraryRanking.products(SavedProducts(store.readableDatabase).all(), preferences)
+        val all = SavedProducts(store.readableDatabase).all()
+        val products = LibraryRanking.products(all, preferences, query)
         val suppliers = SavedSuppliers(store.readableDatabase).all().associate { it.id to it.reference.name }
-        val builder = AlertDialog.Builder(this).setTitle("Products")
+        val builder = AlertDialog.Builder(this).setTitle(if (query.isBlank()) "Products" else "Products · ${products.size} matches")
             .setPositiveButton("Add product") { _, _ -> promptProduct() }
+            .setNeutralButton(if (query.isBlank()) "Search" else "Clear search") { _, _ ->
+                if (query.isNotBlank()) showProducts() else promptProductSearch()
+            }
             .setNegativeButton("Back") { _, _ -> showLibraryCategories() }
-        if (products.isEmpty()) builder.setMessage("Save specific products for future use. Only a name is required.")
+        if (products.isEmpty()) builder.setMessage(if (all.isEmpty()) "Save specific products for future use. Only a name is required." else "No matching products. Clear search to see all saved products.")
         else builder.setItems(products.map { product ->
             val ref = product.reference
             (if (preferences[product.id]?.favorite == true) "★ " else "") +
                 listOfNotNull(ref.name, suppliers[ref.supplierId], ref.sku, ref.specifications, "#${product.id}").joinToString(" · ")
-        }.toTypedArray()) { _, index -> showProductOptions(products[index]) }
+        }.toTypedArray()) { _, index -> showProductOptions(products[index], query) }
         presentMenu(builder)
     }
 
-    private fun showProductOptions(product: SavedProduct) {
+    private fun showProductOptions(product: SavedProduct, query: String = "") {
         val ref = product.reference
         val favorite = ProductPreferences(store.readableDatabase).all()[product.id]?.favorite == true
         val favoriteAction = if (favorite) "Remove favorite" else "Add favorite"
@@ -209,7 +213,7 @@ class MainActivity : Activity() {
                     favoriteAction -> {
                         try { ProductPreferences(store.writableDatabase).setFavorite(product.id, !favorite) }
                         catch (_: Exception) { Toast.makeText(this, "Could not update favorite.", Toast.LENGTH_SHORT).show() }
-                        showProducts()
+                        showProducts(query)
                     }
                     "Open product link" -> {
                         try {
@@ -218,18 +222,34 @@ class MainActivity : Activity() {
                         } catch (_: Exception) {
                             Toast.makeText(this, "Could not open product link.", Toast.LENGTH_SHORT).show()
                         }
-                        showProducts()
+                        showProducts(query)
                     }
                     "Remove product" -> AlertDialog.Builder(this).setTitle("Remove product?")
                         .setMessage("Remove ${ref.name} from the library? Existing inventory, shopping and plan records will not change.")
-                        .setNegativeButton("Cancel") { _, _ -> showProducts() }
+                        .setNegativeButton("Cancel") { _, _ -> showProducts(query) }
                         .setPositiveButton("Remove") { _, _ ->
                             try { SavedProducts(store.writableDatabase).remove(product.id) }
                             catch (_: Exception) { Toast.makeText(this, "Could not remove product.", Toast.LENGTH_SHORT).show() }
-                            showProducts()
+                            showProducts(query)
                         }.show()
                 }
-            }.setNegativeButton("Back") { _, _ -> showProducts() })
+            }.setNegativeButton("Back") { _, _ -> showProducts(query) })
+    }
+
+    private fun promptProductSearch() {
+        val input = EditText(this).apply {
+            hint = "Name, SKU or specifications"
+            isSingleLine = true
+        }
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad(), 0, pad(), 0)
+        }
+        addField(container, "Search saved products", input)
+        AlertDialog.Builder(this).setTitle("Search products")
+            .setView(scrollFields(container))
+            .setPositiveButton("Search") { _, _ -> showProducts(input.text.toString().trim()) }
+            .setNegativeButton("Cancel") { _, _ -> showProducts() }.show()
     }
 
     private fun promptProduct(existing: SavedProduct? = null) {
@@ -619,7 +639,7 @@ class MainActivity : Activity() {
             listOf(
                 action("−") { adjust(item.id, -1) }.apply { contentDescription = "Decrease ${item.name} quantity" },
                 action("+") { adjust(item.id, 1) }.apply { contentDescription = "Increase ${item.name} quantity" },
-                action("Edit") { promptItem(item) }.apply { contentDescription = "Edit ${item.name}" }
+                action("Options") { inventoryItemOptions(item, productReferences[item.productId]) }.apply { contentDescription = "Options for ${item.name}" }
             ).forEachIndexed { index, button ->
                 button.minWidth = 0
                 button.minimumWidth = 0
@@ -632,11 +652,22 @@ class MainActivity : Activity() {
                 chooseReplenishmentList(item)
             }.apply { styleAction(this, primary = low) }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
             productReferences[item.productId]?.let { product ->
-                card.addView(action("Product: ${product.reference.name}") { showMaterialProductDetails(product) },
-                    LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+                card.addView(label("Product: ${product.reference.name}").apply {
+                    textSize = 14f
+                    setTextColor(InventoryVisuals.muted)
+                })
             }
             page.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
         }
+    }
+
+    private fun inventoryItemOptions(item: StockItem, product: SavedProduct?) {
+        val options = listOf("Edit item") + if (product != null) listOf("Product: ${product.reference.name}") else emptyList()
+        presentMenu(AlertDialog.Builder(this).setTitle(item.name)
+            .setItems(options.toTypedArray()) { _, index ->
+                if (index == 0) promptItem(item)
+                else if (product != null) showMaterialProductDetails(product)
+            }.setNegativeButton("Cancel", null))
     }
 
     private fun chooseReplenishmentList(item: StockItem) {
@@ -1172,18 +1203,34 @@ class MainActivity : Activity() {
         val productReferences = SavedProducts(store.readableDatabase).all().associateBy { it.id }
         materials.forEach { material ->
             val link = if (material.itemId == null) "Not linked to stock" else "Linked to inventory"
-            page.addView(label("${material.name} × ${material.amount}"))
-            productReferences[material.productId]?.let { product ->
-                page.addView(action("Product: ${product.reference.name}") { showMaterialProductDetails(product) })
+            val product = productReferences[material.productId]
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                background = InventoryVisuals.shape(InventoryVisuals.surface, dp(12).toFloat(), dp(1))
+                setPadding(dp(12), dp(8), dp(12), dp(12))
             }
-            page.addView(row(label(link), action("Edit") { promptPlanMaterial(selected.id, material) },
-                action("Remove") {
-                    AlertDialog.Builder(this).setTitle("Remove material?")
-                        .setMessage("Inventory quantities will not change.")
-                        .setPositiveButton("Remove") { _, _ ->
-                            if (repository.removeMaterial(selected.id, material.id)) draw()
-                        }.setNegativeButton("Cancel", null).show()
-                }))
+            card.addView(label("${material.name} × ${material.amount}", true))
+            card.addView(label(link).apply { textSize = 14f; setTextColor(InventoryVisuals.muted) })
+            if (product != null) card.addView(label("Product: ${product.reference.name}").apply {
+                textSize = 14f; setTextColor(InventoryVisuals.muted)
+            })
+            card.addView(action("Material options") {
+                val options = listOf("Edit material", "Remove material") +
+                    if (product != null) listOf("Product: ${product.reference.name}") else emptyList()
+                presentMenu(AlertDialog.Builder(this).setTitle(material.name)
+                    .setItems(options.toTypedArray()) { _, index ->
+                        when (index) {
+                            0 -> promptPlanMaterial(selected.id, material)
+                            1 -> AlertDialog.Builder(this).setTitle("Remove material?")
+                                .setMessage("Inventory quantities will not change.")
+                                .setPositiveButton("Remove") { _, _ ->
+                                    if (repository.removeMaterial(selected.id, material.id)) draw()
+                                }.setNegativeButton("Cancel", null).show()
+                            2 -> if (product != null) showMaterialProductDetails(product)
+                        }
+                    }.setNegativeButton("Cancel", null))
+            }.apply { contentDescription = "Options for ${material.name}" })
+            page.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
         }
     }
 

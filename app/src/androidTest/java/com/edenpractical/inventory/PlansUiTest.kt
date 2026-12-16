@@ -64,6 +64,15 @@ class PlansUiTest {
                 assertFalse(detail.filterIsInstance<Button>().any { it.text.toString() == "Delete plan" })
                 assertTrue(views(activity.window.decorView).filterIsInstance<TextView>()
                     .any { it.text.toString() == "Fence posts × 12" })
+                assertTrue(detail.filterIsInstance<TextView>().any { it.text.toString() == "Not linked to stock" })
+                assertFalse(detail.filterIsInstance<Button>().any { it.text.toString() in listOf("Edit", "Remove") })
+                click("Material options")
+                val options = checkNotNull(activity.activeMenuDialog)
+                assertTrue(options.isShowing)
+                val adapter = options.listView.adapter
+                assertEquals(listOf("Edit material", "Remove material"),
+                    (0 until adapter.count).map { adapter.getItem(it).toString() })
+                options.dismiss()
             }
             scenario.recreate()
             scenario.onActivity { activity ->
