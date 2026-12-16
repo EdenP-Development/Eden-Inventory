@@ -7,7 +7,6 @@ import java.io.OutputStreamWriter
 import android.app.AlertDialog
 import android.os.Bundle
 import android.graphics.Typeface
-import android.content.res.ColorStateList
 import android.os.Build
 import android.view.WindowInsets
 import android.view.Gravity
@@ -37,7 +36,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         // Make system status icons legible against the light app surface.
         window.decorView.systemUiVisibility = window.decorView.systemUiVisibility or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
-        window.statusBarColor = 0xFFF7F7F4.toInt()
+        window.statusBarColor = InventoryVisuals.background
         store = InventoryDatabase(this)
         activeInventoryId = savedInstanceState?.getLong("inventory") ?: store.inventories().first().id
         tab = savedInstanceState?.getInt("tab") ?: 0
@@ -485,7 +484,7 @@ class MainActivity : Activity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(pad(), pad(), pad(), pad())
-            setBackgroundColor(0xFFF7F7F4.toInt())
+            setBackgroundColor(InventoryVisuals.background)
         }
         // Android 15 draws target-35 app content edge-to-edge.
         // Reserve status/navigation insets while preserving the app layout.
@@ -500,7 +499,7 @@ class MainActivity : Activity() {
             text = "Eden Inventory"
             textSize = 26f
             setTypeface(null, Typeface.BOLD)
-            setTextColor(0xFF202826.toInt())
+            setTextColor(InventoryVisuals.ink)
         }
         root.addView(row(heading, action("Menu") { showAppMenu() }.apply {
             isAllCaps = false
@@ -508,7 +507,7 @@ class MainActivity : Activity() {
             minWidth = 0
             minimumWidth = 0
         }))
-        root.addView(TextView(this).apply { text = "Your supplies, your way. Offline."; textSize = 14f })
+        root.addView(TextView(this).apply { text = "Your supplies, your way. Offline."; textSize = 14f; setTextColor(InventoryVisuals.muted) })
         // Keep backups discoverable without making uncommon/destructive actions
         // compete with Inventory and Shopping for the primary screen space.
         val tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -524,13 +523,11 @@ class MainActivity : Activity() {
                 // Show active tab via contrast, not disabled-button styling.
                 val selected = index == tab
                 isSelected = selected
-                backgroundTintList = ColorStateList.valueOf(
-                    if (selected) 0xFF24574B.toInt() else 0xFFE3E8E4.toInt()
-                )
-                setTextColor(if (selected) 0xFFFFFFFF.toInt() else 0xFF202826.toInt())
+                styleAction(this, primary = selected)
+                setPadding(dp(4), dp(4), dp(4), dp(4))
                 contentDescription = "$name tab" + if (selected) ", selected" else ""
                 setOnClickListener { if (tab != index) { tab = index; draw() } }
-            }, LinearLayout.LayoutParams(0, dp(52), 1f))
+            }, LinearLayout.LayoutParams(0, dp(52), 1f).apply { setMargins(dp(2), dp(4), dp(2), dp(8)) })
         }
         root.addView(tabs)
         val scroll = ScrollView(this).apply { isFillViewport = true }
@@ -548,16 +545,28 @@ class MainActivity : Activity() {
     private fun label(text: String, big: Boolean = false): TextView = TextView(this).apply {
         this.text = text
         textSize = if (big) 19f else 16f
-        setTextColor(0xFF202826.toInt())
+        setTextColor(InventoryVisuals.ink)
         setPadding(0, pad() / 2, 0, pad() / 2)
         if (big) setTypeface(null, Typeface.BOLD)
+    }
+
+    private fun styleAction(button: Button, primary: Boolean = false) {
+        button.backgroundTintList = null
+        button.background = InventoryVisuals.button(
+            if (primary) InventoryVisuals.primary else InventoryVisuals.secondary,
+            dp(InventoryVisuals.radiusDp).toFloat(), primary)
+        button.setTextColor(if (primary) InventoryVisuals.onPrimary else InventoryVisuals.ink)
+        button.stateListAnimator = null
+        button.elevation = 0f
+        button.minHeight = dp(InventoryVisuals.touchDp)
+        button.minimumHeight = dp(InventoryVisuals.touchDp)
+        button.setPadding(dp(12), dp(8), dp(12), dp(8))
     }
 
     private fun action(text: String, onClick: () -> Unit): Button = Button(this).apply {
         this.text = text
         isAllCaps = false
-        minHeight = dp(48)
-        minimumHeight = dp(48)
+        styleAction(this, primary = text.startsWith("+ "))
         setOnClickListener { onClick() }
     }
 
@@ -567,7 +576,10 @@ class MainActivity : Activity() {
         views.forEach { view ->
             addView(view, if (view is TextView && view !is Button) {
                 LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-            } else LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+            } else LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                marginStart = dp(4)
+                marginEnd = dp(4)
+            })
         }
     }
 
@@ -773,7 +785,7 @@ class MainActivity : Activity() {
         container.addView(TextView(this).apply {
             text = title
             textSize = 14f
-            setTextColor(0xFF202826.toInt())
+            setTextColor(InventoryVisuals.ink)
             setPadding(dp(4), dp(8), dp(4), 0)
             labelFor = field.id
         })
