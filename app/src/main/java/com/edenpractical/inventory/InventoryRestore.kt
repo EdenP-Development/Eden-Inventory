@@ -20,13 +20,14 @@ private data class ParsedSnapshot(
     val materials: List<PlanMaterial>,
     val libraryNames: List<String>,
     val suppliers: List<SavedSupplier>,
-    val products: List<SavedProduct>
+    val products: List<SavedProduct>,
+    val preferences: Map<Long, ReferencePreference>
 ) {
     fun preview() = RestorePreview(inventories.size, items.size, lists.size, entries.size, plans.size, materials.size, libraryNames.size, suppliers.size, products.size)
 }
 
 /**
- * Version 1 through 8 snapshot restore.
+ * Version 1 through 9 snapshot restore.
  * Validation is completed before ANY writes. Replacement happens in one SQLite transaction,
  * with foreign keys enabled; a failure rolls back all changes.
  * Does NOT merge data and does NOT change database schema version.
@@ -45,7 +46,7 @@ object InventoryRestore {
         db.beginTransaction()
         try {
             // Children before parents; use explicit IDs to preserve references.
-            for (table in listOf("plan_requirements", "shopping", "items", "products", "suppliers", "library_names", "plans", "shopping_lists", "inventories")) {
+            for (table in listOf("product_preferences", "plan_requirements", "shopping", "items", "products", "suppliers", "library_names", "plans", "shopping_lists", "inventories")) {
                 db.delete(table, null, null)
             }
             for (inv in data.inventories) db.insertOrThrow("inventories", null, ContentValues().apply {
@@ -65,6 +66,11 @@ object InventoryRestore {
                 put("url", product.reference.url)
                 put("sku", product.reference.sku)
                 put("specifications", product.reference.specifications)
+            })
+            for ((id, preference) in data.preferences) db.insertOrThrow("product_preferences", null, ContentValues().apply {
+                put("product_id", id)
+                put("favorite", if (preference.favorite) 1 else 0)
+                put("recent_order", preference.recentOrder)
             })
             for (item in data.items) db.insertOrThrow("items", null, ContentValues().apply {
                 put("id", item.id); put("inventory_id", item.inventoryId); put("name", item.name)
@@ -195,7 +201,15 @@ object InventoryRestore {
         require(entries.all { it.productId == null || it.productId in productIds }) { "Shopping entry references missing product" }
         require(items.all { it.productId == null || it.productId in productIds }) { "Item references missing product" }
         require(materials.all { it.productId == null || it.productId in productIds }) { "Material references missing product" }
-        return ParsedSnapshot(inventories, items, lists, entries, plans, materials, libraryNames, suppliers, products)
+        val preferenceRows = if (version < 9) emptyList() else array(root, "product_preferences").map { row ->
+            val id = number(row, "product_id", 1, Long.MAX_VALUE)
+            require(id in productIds) { "Preference references missing product" }
+            require(row.has("recent_order")) { "Missing recent_order" }
+            id to ReferencePreference(number(row, "favorite", 0, 1) == 1L,
+                if (row.isNull("recent_order")) null else number(row, "recent_order", 1, Long.MAX_VALUE))
+        }
+        require(unique(preferenceRows.map { it.first })) { "Duplicate product preferences" }
+        return ParsedSnapshot(inventories, items, lists, entries, plans, materials, libraryNames, suppliers, products, preferenceRows.toMap())
     }
 
     private fun optionalString(row: JSONObject, key: String): String? {
