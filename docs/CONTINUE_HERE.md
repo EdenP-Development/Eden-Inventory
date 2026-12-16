@@ -1,3 +1,6 @@
+## INV-UI-07D — Compact shopping actions
+#65 exact head b1015641f71ae37c2a29311e96aea3f4bdcf2440 passed both jobs in 49742815357 and merged fa2505b5d145c7dcf1937ae4e2d7537e4f9c37f5. Shopping cards retain Got it/Undo and explicit Restock; Edit and Remove move to native contextual Options with removal confirmation. Native regression now verifies direct action row, absence of repeated edit/remove buttons, actual options dialog entries and unchanged check/undo persistence. No schema changes. CI and physical acceptance pending. Next compact Inventory and polish Plans/Library, icon pipeline, integrated build. Build 100006 unchanged.
+
 ## INV-UI-07C — Consistent list management
 Stacked on #64 exact head ec0537b2bc0cfe8c30e7cdc243e8a75ea3c5a1f7; both #63/#64 primary checks passed, emulator gates pending at creation. Shopping now uses Manage, current-list radio selection, Options for reuse/rename, and New list, matching Inventory's existing pattern. Removed two always-visible secondary buttons; no deletion feature or data changes. Source 9c3ead1ea86021afe5f5f1cc35d09150f41cd336. Next verify stacked branches, consolidate item actions, polish Plans/Library, generate icon under artwork pipeline and prepare signed candidate. Physical menu/narrow-screen/keyboard acceptance pending. Build 100006 unchanged.
 

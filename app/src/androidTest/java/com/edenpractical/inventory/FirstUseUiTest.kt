@@ -95,10 +95,16 @@ class FirstUseUiTest {
             scenario.onActivity { activity ->
                 press(activity, "Shopping")
                 text(activity, "○ Bread × 2")
-                val buttons = listOf("Edit", "Got it", "Remove")
-                    .map { text(activity, it) as Button }
-                assertSame("Actions should share a parent row", buttons[0].parent, buttons[1].parent)
-                assertSame("Actions should share a parent row", buttons[1].parent, buttons[2].parent)
+                assertSame("Frequent and secondary actions should share a row",
+                    text(activity, "Got it").parent, text(activity, "Options").parent)
+                assertFalse(views(activity.window.decorView).filterIsInstance<Button>()
+                    .any { it.text.toString() in listOf("Edit", "Remove") })
+                press(activity, "Options")
+                val options = checkNotNull(activity.activeMenuDialog)
+                assertTrue(options.isShowing)
+                val adapter = options.listView.adapter
+                assertEquals(listOf("Edit", "Remove"), (0 until adapter.count).map { adapter.getItem(it).toString() })
+                options.dismiss()
                 press(activity, "Got it")
                 text(activity, "✓ Bread × 2")
                 press(activity, "Undo")
