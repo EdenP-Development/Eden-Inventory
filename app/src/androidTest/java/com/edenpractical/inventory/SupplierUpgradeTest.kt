@@ -18,6 +18,7 @@ class SupplierUpgradeTest {
                 val db = store.writableDatabase
                 PersonalLibrary(db).save("Fence posts")
                 store.addItem(store.inventories().single().id, "Milk", 4, 0)
+                db.execSQL("DROP TABLE product_preferences")
                 db.execSQL("DROP INDEX shopping_product_id")
                 db.execSQL("ALTER TABLE shopping DROP COLUMN product_id")
                 db.execSQL("DROP INDEX items_product_id")
@@ -31,7 +32,7 @@ class SupplierUpgradeTest {
             // Reopen through SQLiteOpenHelper, not a simulated sequence of SQL.
             InventoryDatabase(context).use { store ->
                 val db = store.writableDatabase
-                assertEquals(10, db.version)
+                assertEquals(11, db.version)
                 assertEquals(listOf("Fence posts"), PersonalLibrary(db).names())
                 assertEquals(4, store.items(store.inventories().single().id).single().quantity)
                 val suppliers = SavedSuppliers(db)
