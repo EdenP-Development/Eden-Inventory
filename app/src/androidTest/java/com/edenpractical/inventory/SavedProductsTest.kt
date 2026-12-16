@@ -17,6 +17,7 @@ class SavedProductsTest {
             val supplierId = InventoryDatabase(context).use { store ->
                 val db = store.writableDatabase
                 val id = SavedSuppliers(db).add("Hardware")
+                db.execSQL("DROP TABLE product_preferences")
                 db.execSQL("DROP INDEX shopping_product_id")
                 db.execSQL("ALTER TABLE shopping DROP COLUMN product_id")
                 db.execSQL("DROP INDEX items_product_id")
@@ -29,7 +30,7 @@ class SavedProductsTest {
             }
             InventoryDatabase(context).use { store ->
                 val db = store.writableDatabase
-                assertEquals(10, db.version)
+                assertEquals(11, db.version)
                 val suppliers = SavedSuppliers(db)
                 assertEquals(supplierId, suppliers.all().single().id)
                 val products = SavedProducts(db)
