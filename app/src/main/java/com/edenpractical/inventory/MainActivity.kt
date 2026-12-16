@@ -1183,18 +1183,34 @@ class MainActivity : Activity() {
         val productReferences = SavedProducts(store.readableDatabase).all().associateBy { it.id }
         materials.forEach { material ->
             val link = if (material.itemId == null) "Not linked to stock" else "Linked to inventory"
-            page.addView(label("${material.name} × ${material.amount}"))
-            productReferences[material.productId]?.let { product ->
-                page.addView(action("Product: ${product.reference.name}") { showMaterialProductDetails(product) })
+            val product = productReferences[material.productId]
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                background = InventoryVisuals.shape(InventoryVisuals.surface, dp(12).toFloat(), dp(1))
+                setPadding(dp(12), dp(8), dp(12), dp(12))
             }
-            page.addView(row(label(link), action("Edit") { promptPlanMaterial(selected.id, material) },
-                action("Remove") {
-                    AlertDialog.Builder(this).setTitle("Remove material?")
-                        .setMessage("Inventory quantities will not change.")
-                        .setPositiveButton("Remove") { _, _ ->
-                            if (repository.removeMaterial(selected.id, material.id)) draw()
-                        }.setNegativeButton("Cancel", null).show()
-                }))
+            card.addView(label("${material.name} × ${material.amount}", true))
+            card.addView(label(link).apply { textSize = 14f; setTextColor(InventoryVisuals.muted) })
+            if (product != null) card.addView(label("Product: ${product.reference.name}").apply {
+                textSize = 14f; setTextColor(InventoryVisuals.muted)
+            })
+            card.addView(action("Material options") {
+                val options = listOf("Edit material", "Remove material") +
+                    if (product != null) listOf("Product: ${product.reference.name}") else emptyList()
+                presentMenu(AlertDialog.Builder(this).setTitle(material.name)
+                    .setItems(options.toTypedArray()) { _, index ->
+                        when (index) {
+                            0 -> promptPlanMaterial(selected.id, material)
+                            1 -> AlertDialog.Builder(this).setTitle("Remove material?")
+                                .setMessage("Inventory quantities will not change.")
+                                .setPositiveButton("Remove") { _, _ ->
+                                    if (repository.removeMaterial(selected.id, material.id)) draw()
+                                }.setNegativeButton("Cancel", null).show()
+                            2 -> if (product != null) showMaterialProductDetails(product)
+                        }
+                    }.setNegativeButton("Cancel", null))
+            }.apply { contentDescription = "Options for ${material.name}" })
+            page.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
         }
     }
 

@@ -1,3 +1,6 @@
+## INV-UI-08A — Plans material cards
+Stacked on #67 exact head 116406fb7d68369a0df5b285e84e3b1b43f279b9. #66 and #67 primary checks passed; emulator gates 49749804582 and 49750579687 still running when inspected. Plans materials use shared card surfaces, prominent quantity, passive stock/product metadata and one contextual Material options menu with edit/remove/product details. Removal confirmation and existing availability, shortage transfer, output scaling and plan navigation are unchanged. Updated native menu regression checks real menu contents. No persistence changes. CI and physical layout acceptance pending. Next Personal Library polish, icon generation/verified asset transfer, integrated signed build. Build 100006 unchanged.
+
 ## INV-UI-07E — Compact inventory actions
 Stacked on #66 exact head 840e31c32ef65612e9432ba72ee17e479018451a; primary passed, emulator run 49749804582 pending at creation. Inventory retains direct +/- and replenishment; Edit item and product details now contextual Options, with product name still visible as passive metadata. Updated actual native menu callback regression for product preview and no stock/history changes. No persistence changes. CI, narrow width and physical acceptance pending. Next Plans/Library polish, icon generation and artwork transfer, integrated signed build. Build 100006 unchanged.
 
