@@ -603,24 +603,39 @@ class MainActivity : Activity() {
         page.addView(label(if (items.isEmpty()) "No items yet. Add your first item." else "${items.size} tracked ${if (items.size == 1) "item" else "items"}"))
         val productReferences = SavedProducts(store.readableDatabase).all().associateBy { it.id }
         items.forEach { item ->
-            val status = if (QuantityRules.isLow(item.quantity, item.minimum)) " · LOW" else ""
+            val low = QuantityRules.isLow(item.quantity, item.minimum)
             val card = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(0, pad() / 2, 0, pad() / 2)
+                background = InventoryVisuals.shape(InventoryVisuals.surface, dp(12).toFloat(), dp(1))
+                setPadding(dp(12), dp(8), dp(12), dp(12))
             }
-            card.addView(label("${item.name} · ${item.quantity} on hand$status"))
-            productReferences[item.productId]?.let { product ->
-                card.addView(action("Product: ${product.reference.name}") { showMaterialProductDetails(product) })
-            }
-            val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            controls.addView(action("−") { adjust(item.id, -1) })
-            controls.addView(action("+") { adjust(item.id, 1) })
-            controls.addView(action("Edit") { promptItem(item) })
-            card.addView(controls)
-            card.addView(action(if (QuantityRules.isLow(item.quantity, item.minimum)) "Replenish — add to shopping list" else "Add to shopping list") {
-                chooseReplenishmentList(item)
+            card.addView(label("${item.name} · ${item.quantity} on hand" + if (low) " · LOW" else "", true))
+            if (low) card.addView(label("Low stock · threshold ${item.minimum}").apply {
+                setTextColor(InventoryVisuals.warningInk)
+                background = InventoryVisuals.shape(InventoryVisuals.warningSurface, dp(8).toFloat())
+                setPadding(dp(8), dp(6), dp(8), dp(6))
             })
-            page.addView(card)
+            val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            listOf(
+                action("−") { adjust(item.id, -1) }.apply { contentDescription = "Decrease ${item.name} quantity" },
+                action("+") { adjust(item.id, 1) }.apply { contentDescription = "Increase ${item.name} quantity" },
+                action("Edit") { promptItem(item) }.apply { contentDescription = "Edit ${item.name}" }
+            ).forEachIndexed { index, button ->
+                button.minWidth = 0
+                button.minimumWidth = 0
+                controls.addView(button, LinearLayout.LayoutParams(0, -2, 1f).apply {
+                    if (index > 0) marginStart = dp(8)
+                })
+            }
+            card.addView(controls, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+            card.addView(action(if (low) "Replenish — add to shopping list" else "Add to shopping list") {
+                chooseReplenishmentList(item)
+            }.apply { styleAction(this, primary = low) }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+            productReferences[item.productId]?.let { product ->
+                card.addView(action("Product: ${product.reference.name}") { showMaterialProductDetails(product) },
+                    LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+            }
+            page.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
         }
     }
 
