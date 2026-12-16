@@ -10,7 +10,7 @@ data class StockItem(val id: Long, val inventoryId: Long, val name: String, val 
 data class ShoppingList(val id: Long, val name: String)
 data class ShoppingEntry(val id: Long, val listId: Long, val name: String, val checked: Boolean, val amount: Int, val itemId: Long?, val productId: Long? = null)
 
-class InventoryDatabase(context: Context) : SQLiteOpenHelper(context, "eden_inventory.db", null, 10) {
+class InventoryDatabase(context: Context) : SQLiteOpenHelper(context, "eden_inventory.db", null, 11) {
     override fun onConfigure(db: SQLiteDatabase) {
         db.setForeignKeyConstraintsEnabled(true)
     }
@@ -29,10 +29,11 @@ class InventoryDatabase(context: Context) : SQLiteOpenHelper(context, "eden_inve
         addPlanProductLink(db)
         addInventoryProductLink(db)
         addShoppingProductLink(db)
+        createProductPreferences(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        if (oldVersion < 1 || oldVersion > 9 || newVersion != 10) throw IllegalStateException("Unsupported migration $oldVersion -> $newVersion")
+        if (oldVersion < 1 || oldVersion > 10 || newVersion != 11) throw IllegalStateException("Unsupported migration $oldVersion -> $newVersion")
         if (oldVersion == 1) {
             // SQLiteOpenHelper wraps onUpgrade in a transaction.
             db.execSQL("CREATE TABLE shopping_lists (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL CHECK(length(trim(name)) > 0))")
@@ -52,7 +53,8 @@ class InventoryDatabase(context: Context) : SQLiteOpenHelper(context, "eden_inve
         if (oldVersion <= 6) createProductTable(db)
         if (oldVersion <= 7) addPlanProductLink(db)
         if (oldVersion <= 8) addInventoryProductLink(db)
-        addShoppingProductLink(db)
+        if (oldVersion <= 9) addShoppingProductLink(db)
+        createProductPreferences(db)
     }
 
     private fun createPlanTables(db: SQLiteDatabase) {
@@ -87,6 +89,10 @@ class InventoryDatabase(context: Context) : SQLiteOpenHelper(context, "eden_inve
     private fun addShoppingProductLink(db: SQLiteDatabase) {
         db.execSQL("ALTER TABLE shopping ADD COLUMN product_id INTEGER REFERENCES products(id) ON DELETE SET NULL")
         db.execSQL("CREATE INDEX shopping_product_id ON shopping(product_id)")
+    }
+
+    private fun createProductPreferences(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE product_preferences (product_id INTEGER PRIMARY KEY REFERENCES products(id) ON DELETE CASCADE, favorite INTEGER NOT NULL DEFAULT 0 CHECK(favorite IN (0,1)), recent_order INTEGER CHECK(recent_order IS NULL OR recent_order > 0))")
     }
 
     fun inventories(): List<Inventory> = readableDatabase.rawQuery(
