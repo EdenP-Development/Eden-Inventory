@@ -179,23 +179,27 @@ class MainActivity : Activity() {
         dialog.show()
     }
 
-    private fun showProducts() {
+    private fun showProducts(query: String = "") {
         val preferences = ProductPreferences(store.readableDatabase).all()
-        val products = LibraryRanking.products(SavedProducts(store.readableDatabase).all(), preferences)
+        val all = SavedProducts(store.readableDatabase).all()
+        val products = LibraryRanking.products(all, preferences, query)
         val suppliers = SavedSuppliers(store.readableDatabase).all().associate { it.id to it.reference.name }
-        val builder = AlertDialog.Builder(this).setTitle("Products")
+        val builder = AlertDialog.Builder(this).setTitle(if (query.isBlank()) "Products" else "Products · ${products.size} matches")
             .setPositiveButton("Add product") { _, _ -> promptProduct() }
+            .setNeutralButton(if (query.isBlank()) "Search" else "Clear search") { _, _ ->
+                if (query.isNotBlank()) showProducts() else promptProductSearch()
+            }
             .setNegativeButton("Back") { _, _ -> showLibraryCategories() }
-        if (products.isEmpty()) builder.setMessage("Save specific products for future use. Only a name is required.")
+        if (products.isEmpty()) builder.setMessage(if (all.isEmpty()) "Save specific products for future use. Only a name is required." else "No matching products. Clear search to see all saved products.")
         else builder.setItems(products.map { product ->
             val ref = product.reference
             (if (preferences[product.id]?.favorite == true) "★ " else "") +
                 listOfNotNull(ref.name, suppliers[ref.supplierId], ref.sku, ref.specifications, "#${product.id}").joinToString(" · ")
-        }.toTypedArray()) { _, index -> showProductOptions(products[index]) }
+        }.toTypedArray()) { _, index -> showProductOptions(products[index], query) }
         presentMenu(builder)
     }
 
-    private fun showProductOptions(product: SavedProduct) {
+    private fun showProductOptions(product: SavedProduct, query: String = "") {
         val ref = product.reference
         val favorite = ProductPreferences(store.readableDatabase).all()[product.id]?.favorite == true
         val favoriteAction = if (favorite) "Remove favorite" else "Add favorite"
@@ -209,7 +213,7 @@ class MainActivity : Activity() {
                     favoriteAction -> {
                         try { ProductPreferences(store.writableDatabase).setFavorite(product.id, !favorite) }
                         catch (_: Exception) { Toast.makeText(this, "Could not update favorite.", Toast.LENGTH_SHORT).show() }
-                        showProducts()
+                        showProducts(query)
                     }
                     "Open product link" -> {
                         try {
@@ -218,18 +222,34 @@ class MainActivity : Activity() {
                         } catch (_: Exception) {
                             Toast.makeText(this, "Could not open product link.", Toast.LENGTH_SHORT).show()
                         }
-                        showProducts()
+                        showProducts(query)
                     }
                     "Remove product" -> AlertDialog.Builder(this).setTitle("Remove product?")
                         .setMessage("Remove ${ref.name} from the library? Existing inventory, shopping and plan records will not change.")
-                        .setNegativeButton("Cancel") { _, _ -> showProducts() }
+                        .setNegativeButton("Cancel") { _, _ -> showProducts(query) }
                         .setPositiveButton("Remove") { _, _ ->
                             try { SavedProducts(store.writableDatabase).remove(product.id) }
                             catch (_: Exception) { Toast.makeText(this, "Could not remove product.", Toast.LENGTH_SHORT).show() }
-                            showProducts()
+                            showProducts(query)
                         }.show()
                 }
-            }.setNegativeButton("Back") { _, _ -> showProducts() })
+            }.setNegativeButton("Back") { _, _ -> showProducts(query) })
+    }
+
+    private fun promptProductSearch() {
+        val input = EditText(this).apply {
+            hint = "Name, SKU or specifications"
+            isSingleLine = true
+        }
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad(), 0, pad(), 0)
+        }
+        addField(container, "Search saved products", input)
+        AlertDialog.Builder(this).setTitle("Search products")
+            .setView(scrollFields(container))
+            .setPositiveButton("Search") { _, _ -> showProducts(input.text.toString().trim()) }
+            .setNegativeButton("Cancel") { _, _ -> showProducts() }.show()
     }
 
     private fun promptProduct(existing: SavedProduct? = null) {
