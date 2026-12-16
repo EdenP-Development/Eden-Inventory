@@ -255,6 +255,34 @@ class InventoryDatabase(context: Context) : SQLiteOpenHelper(context, "eden_inve
         })
     }
 
+    /** Explicit replenishment from current stock identity. Never changes stock or checked entries.
+     * When updating, only an unchecked entry linked to the same item in the chosen list is eligible. */
+    fun transferStockToShopping(itemId: Long, listId: Long, amount: Int, replacePendingId: Long? = null, newListName: String? = null): Long {
+        require(amount > 0)
+        require(newListName == null || replacePendingId == null)
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val source = db.rawQuery("SELECT name,product_id FROM items WHERE id=?", arrayOf(itemId.toString())).use {
+                require(it.moveToFirst()) { "Inventory item no longer exists" }
+                it.getString(0) to if (it.isNull(1)) null else it.getLong(1)
+            }
+            val destination = if (newListName != null) addShoppingList(newListName) else listId
+            require(shoppingLists().any { it.id == destination }) { "Shopping list no longer exists" }
+            if (replacePendingId == null) {
+                addShopping(destination, source.first, amount, itemId, source.second)
+            } else {
+                check(db.update("shopping", ContentValues().apply { put("amount", amount) },
+                    "id=? AND list_id=? AND item_id=? AND checked=0",
+                    arrayOf(replacePendingId.toString(), destination.toString(), itemId.toString())) == 1) {
+                    "Pending linked entry no longer exists"
+                }
+            }
+            db.setTransactionSuccessful()
+            return destination
+        } finally { db.endTransaction() }
+    }
+
     /** Commit a purchase explicitly, exactly once. Checked items are not automatically restocked. */
     fun confirmRestock(entryId: Long, listId: Long): Boolean {
         val db = writableDatabase
