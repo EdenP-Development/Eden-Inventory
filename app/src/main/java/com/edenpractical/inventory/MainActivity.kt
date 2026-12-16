@@ -876,31 +876,18 @@ class MainActivity : Activity() {
         val lists = store.shoppingLists()
         if (lists.none { it.id == activeShoppingListId }) activeShoppingListId = lists.first().id
         val selected = lists.first { it.id == activeShoppingListId }
-        page.addView(row(label(selected.name, true), action("Switch") {
+        page.addView(row(label(selected.name, true), action("Manage") {
             AlertDialog.Builder(this).setTitle("Choose shopping list")
-                .setItems(lists.map { it.name }.toTypedArray()) { _, index ->
-                    activeShoppingListId = lists[index].id; draw()
+                .setSingleChoiceItems(lists.map { it.name }.toTypedArray(), lists.indexOfFirst { it.id == selected.id }) { dialog, index ->
+                    activeShoppingListId = lists[index].id; dialog.dismiss(); draw()
                 }
+                .setNeutralButton("Options") { _, _ -> shoppingListOptions(selected) }
                 .setPositiveButton("New list") { _, _ ->
                     prompt("Create shopping list", "List name") { name ->
                         activeShoppingListId = store.addShoppingList(name); draw()
                     }
                 }.setNegativeButton("Cancel", null).show()
         }))
-        page.addView(row(
-            action("Reuse list") {
-                prompt("Name for new list", selected.name + " — New") { name ->
-                    activeShoppingListId = store.copyShoppingList(selected.id, name)
-                    draw()
-                }
-            },
-            action("Rename") {
-                prompt("Rename list", selected.name) { name ->
-                    if (store.renameShoppingList(selected.id, name)) draw()
-                    else Toast.makeText(this, "List not found.", Toast.LENGTH_SHORT).show()
-                }
-            }
-        ))
         page.addView(action("+ Add to list") { promptShoppingEntry() })
         page.addView(action("Add stock item to list") {
             val all = store.inventories().flatMap { inv ->
@@ -981,6 +968,23 @@ class MainActivity : Activity() {
             }
             page.addView(entryCard, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
         }
+    }
+
+    private fun shoppingListOptions(selected: ShoppingList) {
+        AlertDialog.Builder(this).setTitle(selected.name)
+            .setItems(arrayOf("Reuse list", "Rename list")) { _, index ->
+                if (index == 0) {
+                    prompt("Name for new list", selected.name + " — New") { name ->
+                        activeShoppingListId = store.copyShoppingList(selected.id, name)
+                        draw()
+                    }
+                } else {
+                    prompt("Rename list", selected.name) { name ->
+                        if (store.renameShoppingList(selected.id, name)) draw()
+                        else Toast.makeText(this, "List not found.", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }.setNegativeButton("Cancel", null).show()
     }
 
     private fun promptShoppingEntryEdit(entry: ShoppingEntry) {
