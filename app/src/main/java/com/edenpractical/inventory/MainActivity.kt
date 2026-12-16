@@ -181,7 +181,8 @@ class MainActivity : Activity() {
     }
 
     private fun showProducts() {
-        val products = SavedProducts(store.readableDatabase).all()
+        val preferences = ProductPreferences(store.readableDatabase).all()
+        val products = LibraryRanking.products(SavedProducts(store.readableDatabase).all(), preferences)
         val suppliers = SavedSuppliers(store.readableDatabase).all().associate { it.id to it.reference.name }
         val builder = AlertDialog.Builder(this).setTitle("Products")
             .setPositiveButton("Add product") { _, _ -> promptProduct() }
@@ -189,20 +190,28 @@ class MainActivity : Activity() {
         if (products.isEmpty()) builder.setMessage("Save specific products for future use. Only a name is required.")
         else builder.setItems(products.map { product ->
             val ref = product.reference
-            listOfNotNull(ref.name, suppliers[ref.supplierId], ref.sku, ref.specifications, "#${product.id}").joinToString(" · ")
+            (if (preferences[product.id]?.favorite == true) "★ " else "") +
+                listOfNotNull(ref.name, suppliers[ref.supplierId], ref.sku, ref.specifications, "#${product.id}").joinToString(" · ")
         }.toTypedArray()) { _, index -> showProductOptions(products[index]) }
         presentMenu(builder)
     }
 
     private fun showProductOptions(product: SavedProduct) {
         val ref = product.reference
-        val choices = mutableListOf("Edit product")
+        val favorite = ProductPreferences(store.readableDatabase).all()[product.id]?.favorite == true
+        val favoriteAction = if (favorite) "Remove favorite" else "Add favorite"
+        val choices = mutableListOf("Edit product", favoriteAction)
         if (ref.url != null) choices.add("Open product link")
         choices.add("Remove product")
         presentMenu(AlertDialog.Builder(this).setTitle(ref.name)
             .setItems(choices.toTypedArray()) { _, index ->
                 when (choices[index]) {
                     "Edit product" -> promptProduct(product)
+                    favoriteAction -> {
+                        try { ProductPreferences(store.writableDatabase).setFavorite(product.id, !favorite) }
+                        catch (_: Exception) { Toast.makeText(this, "Could not update favorite.", Toast.LENGTH_SHORT).show() }
+                        showProducts()
+                    }
                     "Open product link" -> {
                         try {
                             val url = checkNotNull(ReferenceUrl.optional(ref.url))
@@ -419,7 +428,7 @@ class MainActivity : Activity() {
     private fun beginRestore() {
         AlertDialog.Builder(this)
             .setTitle("Restore saved data?")
-            .setMessage("Choose an Eden Inventory JSON export. After validation you can confirm replacement of ALL current inventories, shopping lists, saved plans, reusable library names, suppliers and products. Older backups without these sections will clear them. This cannot be undone. Export your current data first.")
+            .setMessage("Choose an Eden Inventory JSON export. After validation you can confirm replacement of ALL current inventories, shopping lists, saved plans, reusable library names, suppliers and products. Older backups without these sections will clear them, including product favorites and recent-use history. This cannot be undone. Export your current data first.")
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Choose file") { _, _ ->
                 val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
@@ -450,7 +459,7 @@ class MainActivity : Activity() {
             val preview = InventoryRestore.preview(text)
             AlertDialog.Builder(this)
                 .setTitle("Replace current data?")
-                .setMessage("Validated export contains ${preview.inventories} inventories, ${preview.items} items, ${preview.lists} shopping lists, ${preview.entries} shopping entries, ${preview.plans} plans and ${preview.materials} plan materials and ${preview.libraryNames} reusable names and ${preview.suppliers} suppliers and ${preview.products} products. Older backups without library, supplier or product sections will clear those records. ALL current app data will be replaced. Existing inventory links and quantities will change. This cannot be undone.")
+                .setMessage("Validated export contains ${preview.inventories} inventories, ${preview.items} items, ${preview.lists} shopping lists, ${preview.entries} shopping entries, ${preview.plans} plans and ${preview.materials} plan materials and ${preview.libraryNames} reusable names and ${preview.suppliers} suppliers and ${preview.products} products. Older backups without library, supplier or product sections will clear those records. Backups without preference history clear favorites and recent use. ALL current app data will be replaced. Existing inventory links and quantities will change. This cannot be undone.")
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton("Replace everything") { _, _ ->
                     try {
@@ -639,6 +648,14 @@ class MainActivity : Activity() {
 
     // Run only after the primary record has saved. A failed optional library write
     // must not invite the user to retry an already successful stock/list insertion.
+    private fun recordProductUseAfterSave(productId: Long?) {
+        if (productId == null) return
+        try { ProductPreferences(store.writableDatabase).markUsed(productId) }
+        catch (_: Exception) {
+            Toast.makeText(this, "Record saved, but recent product history could not be updated.", Toast.LENGTH_SHORT).show()
+        }
+    }
+
     private fun rememberAfterSave(option: android.widget.CheckBox, name: String) {
         if (!option.isChecked) return
         try {
@@ -729,6 +746,7 @@ class MainActivity : Activity() {
                     } else {
                         check(store.updateItem(existing.id, activeInventoryId, name.text.toString(), q, min, selectedProductId()))
                     }
+                    recordProductUseAfterSave(selectedProductId())
                     rememberAfterSave(remember, name.text.toString())
                     dialog.dismiss(); draw()
                 } catch (e: Exception) {
@@ -861,7 +879,8 @@ class MainActivity : Activity() {
                     Toast.makeText(this, "Enter a name and positive whole-number amount.", Toast.LENGTH_SHORT).show()
                 } else try {
                     if (store.updateShoppingEntry(entry.id, entry.listId, title, count, selectedProductId())) {
-                        rememberAfterSave(remember, name.text.toString())
+                        recordProductUseAfterSave(selectedProductId())
+                    rememberAfterSave(remember, name.text.toString())
                         dialog.dismiss(); draw()
                     } else Toast.makeText(this, "Item no longer exists.", Toast.LENGTH_SHORT).show()
                 } catch (e: Exception) {
@@ -902,6 +921,7 @@ class MainActivity : Activity() {
                     Toast.makeText(this, "Enter a name and positive whole-number amount.", Toast.LENGTH_SHORT).show()
                 } else try {
                     store.addShopping(activeShoppingListId, title, count, linked?.id, selectedProductId())
+                    recordProductUseAfterSave(selectedProductId())
                     rememberAfterSave(remember, name.text.toString())
                     dialog.dismiss(); draw()
                 } catch (e: Exception) {
@@ -1059,6 +1079,61 @@ class MainActivity : Activity() {
         builder.show()
     }
 
+    private fun showSearchableProductPicker(products: List<SavedProduct>, onSelect: (SavedProduct) -> Unit) {
+        val preferences = ProductPreferences(store.readableDatabase).all()
+        val suppliers = SavedSuppliers(store.readableDatabase).all().associate { it.id to it.reference.name }
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad(), 0, pad(), 0)
+        }
+        val search = EditText(this).apply {
+            hint = "Name, SKU or specifications"
+            isSingleLine = true
+        }
+        addField(container, "Search products", search)
+        val status = label("")
+        container.addView(status)
+        val list = android.widget.ListView(this)
+        container.addView(list, LinearLayout.LayoutParams(-1, dp(240)))
+        val adapter = ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, mutableListOf<String>())
+        list.adapter = adapter
+        var matches = emptyList<SavedProduct>()
+        fun refresh() {
+            matches = LibraryRanking.products(products, preferences, search.text.toString())
+            adapter.setNotifyOnChange(false)
+            adapter.clear()
+            adapter.addAll(matches.map { product ->
+                val ref = product.reference
+                val pref = preferences[product.id]
+                val prefix = when {
+                    pref?.favorite == true -> "★ Favorite · "
+                    pref?.recentOrder != null -> "Recent · "
+                    else -> ""
+                }
+                prefix + listOfNotNull(ref.name, suppliers[ref.supplierId], ref.sku, ref.specifications,
+                    "#${product.id}").joinToString(" · ")
+            })
+            adapter.notifyDataSetChanged()
+            status.text = if (matches.isEmpty()) "No matching products."
+                else "${matches.size} of ${products.size} saved products"
+        }
+        val dialog = AlertDialog.Builder(this).setTitle("Choose saved product")
+            .setView(container).setNegativeButton("Cancel", null).create()
+        list.setOnItemClickListener { _, _, position, _ ->
+            val selected = matches.getOrNull(position) ?: return@setOnItemClickListener
+            dialog.dismiss()
+            onSelect(selected)
+        }
+        search.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { refresh() }
+            override fun afterTextChanged(s: android.text.Editable?) {}
+        })
+        refresh()
+        dialog.show()
+        dialog.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
+    }
+
     /** Shared form-local picker. Its result is read only on explicit record save. */
     private fun addProductPicker(container: LinearLayout, name: EditText, initialProductId: Long?): () -> Long? {
         var productId = initialProductId
@@ -1072,13 +1147,12 @@ class MainActivity : Activity() {
             val products = SavedProducts(store.readableDatabase).all()
             if (products.isEmpty()) {
                 Toast.makeText(this, "Save a product in Personal library first.", Toast.LENGTH_SHORT).show()
-            } else AlertDialog.Builder(this).setTitle("Choose saved product")
-                .setItems(products.map { productChoiceLabel(it) }.toTypedArray()) { _, index ->
-                    val selection = ProductSelection(name.text.toString(), productId).select(products[index])
-                    productId = selection.productId
-                    if (name.text.toString() != selection.name) name.setText(selection.name)
-                    refreshProduct()
-                }.setNegativeButton("Cancel", null).show()
+            } else showSearchableProductPicker(products) { product ->
+                val selection = ProductSelection(name.text.toString(), productId).select(product)
+                productId = selection.productId
+                if (name.text.toString() != selection.name) name.setText(selection.name)
+                refreshProduct()
+            }
         })
         container.addView(action("Unlink product") {
             productId = ProductSelection(name.text.toString(), productId).unlink().productId
@@ -1117,6 +1191,7 @@ class MainActivity : Activity() {
                     val input = MaterialInput(title, amount, existing?.itemId ?: linked?.id, selectedProductId())
                     if (existing == null) plans().addMaterial(planId, input)
                     else check(plans().updateMaterial(planId, existing.id, input))
+                    recordProductUseAfterSave(selectedProductId())
                     rememberAfterSave(remember, name.text.toString())
                     dialog.dismiss(); draw()
                 } catch (e: Exception) {
