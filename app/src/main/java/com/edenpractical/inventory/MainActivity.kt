@@ -619,7 +619,7 @@ class MainActivity : Activity() {
             listOf(
                 action("−") { adjust(item.id, -1) }.apply { contentDescription = "Decrease ${item.name} quantity" },
                 action("+") { adjust(item.id, 1) }.apply { contentDescription = "Increase ${item.name} quantity" },
-                action("Edit") { promptItem(item) }.apply { contentDescription = "Edit ${item.name}" }
+                action("Options") { inventoryItemOptions(item, productReferences[item.productId]) }.apply { contentDescription = "Options for ${item.name}" }
             ).forEachIndexed { index, button ->
                 button.minWidth = 0
                 button.minimumWidth = 0
@@ -632,11 +632,22 @@ class MainActivity : Activity() {
                 chooseReplenishmentList(item)
             }.apply { styleAction(this, primary = low) }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
             productReferences[item.productId]?.let { product ->
-                card.addView(action("Product: ${product.reference.name}") { showMaterialProductDetails(product) },
-                    LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+                card.addView(label("Product: ${product.reference.name}").apply {
+                    textSize = 14f
+                    setTextColor(InventoryVisuals.muted)
+                })
             }
             page.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
         }
+    }
+
+    private fun inventoryItemOptions(item: StockItem, product: SavedProduct?) {
+        val options = listOf("Edit item") + if (product != null) listOf("Product: ${product.reference.name}") else emptyList()
+        presentMenu(AlertDialog.Builder(this).setTitle(item.name)
+            .setItems(options.toTypedArray()) { _, index ->
+                if (index == 0) promptItem(item)
+                else if (product != null) showMaterialProductDetails(product)
+            }.setNegativeButton("Cancel", null))
     }
 
     private fun chooseReplenishmentList(item: StockItem) {

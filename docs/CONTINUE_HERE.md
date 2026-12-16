@@ -1,3 +1,6 @@
+## INV-UI-07E — Compact inventory actions
+Stacked on #66 exact head 840e31c32ef65612e9432ba72ee17e479018451a; primary passed, emulator run 49749804582 pending at creation. Inventory retains direct +/- and replenishment; Edit item and product details now contextual Options, with product name still visible as passive metadata. Updated actual native menu callback regression for product preview and no stock/history changes. No persistence changes. CI, narrow width and physical acceptance pending. Next Plans/Library polish, icon generation and artwork transfer, integrated signed build. Build 100006 unchanged.
+
 ## INV-UI-07D — Compact shopping actions
 #65 exact head b1015641f71ae37c2a29311e96aea3f4bdcf2440 passed both jobs in 49742815357 and merged fa2505b5d145c7dcf1937ae4e2d7537e4f9c37f5. Shopping cards retain Got it/Undo and explicit Restock; Edit and Remove move to native contextual Options with removal confirmation. Native regression now verifies direct action row, absence of repeated edit/remove buttons, actual options dialog entries and unchanged check/undo persistence. No schema changes. CI and physical acceptance pending. Next compact Inventory and polish Plans/Library, icon pipeline, integrated build. Build 100006 unchanged.
 
