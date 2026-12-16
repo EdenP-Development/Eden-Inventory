@@ -1,1 +1,1 @@
-INV-04I-E2 / integrated supplier, product, favorites and search playtest / verified main ef07e6063c6773b0b415cde7bf5b4ba3556cbd16 / foundation run 49710702346 passed / hub ba259ed226e9ec9345b48f4095675af85eee2d67
+INV-UI-09 interim UI-only playtest / verified main 7abf1112f842aa60577984e76bee89df64c742be / foundation run 49759389070 passed / hub reviewed b09ecc8faca36a0a39fe228ec8f97d13aed0d0ae / approved icon archive retrieval unresolved; retain existing launcher artwork, no substitution or release approval / ECO signing safeguards, wrapper and rights review remain open
