@@ -22,6 +22,7 @@ class PlanProductLinkTest {
                 val plans = SavedPlans(db)
                 val plan = plans.create("Fence")
                 plans.addMaterial(plan, MaterialInput("Custom post", 2, item.id))
+                db.execSQL("DROP TABLE product_preferences")
                 db.execSQL("DROP INDEX shopping_product_id")
                 db.execSQL("ALTER TABLE shopping DROP COLUMN product_id")
                 db.execSQL("DROP INDEX items_product_id")
@@ -32,7 +33,7 @@ class PlanProductLinkTest {
             }
             InventoryDatabase(context).use { store ->
                 val db = store.writableDatabase
-                assertEquals(10, db.version)
+                assertEquals(11, db.version)
                 val plans = SavedPlans(db)
                 val plan = plans.list().single().id
                 val original = plans.materials(plan).single()

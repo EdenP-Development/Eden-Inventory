@@ -21,13 +21,14 @@ class ShoppingProductLinkTest {
                 store.addItem(inventory, "Post", 4, 2, product)
                 val item = store.items(inventory).single()
                 store.addShopping(store.shoppingLists().single().id, "Post", 3, item.id)
+                db.execSQL("DROP TABLE product_preferences")
                 db.execSQL("DROP INDEX shopping_product_id")
                 db.execSQL("ALTER TABLE shopping DROP COLUMN product_id")
                 db.version = 9
             }
             InventoryDatabase(context).use { store ->
                 val db = store.writableDatabase
-                assertEquals(10, db.version)
+                assertEquals(11, db.version)
                 val list = store.shoppingLists().single().id
                 val entry = store.shopping(list).single()
                 val product = SavedProducts(db).all().single().id
