@@ -588,7 +588,7 @@ class MainActivity : Activity() {
         }))
         page.addView(action("+ Add item") { promptItem() })
         val items = store.items(activeInventoryId)
-        page.addView(label(if (items.isEmpty()) "No items yet. Add your first item." else "${items.size} tracked items"))
+        page.addView(label(if (items.isEmpty()) "No items yet. Add your first item." else "${items.size} tracked ${if (items.size == 1) "item" else "items"}"))
         val productReferences = SavedProducts(store.readableDatabase).all().associateBy { it.id }
         items.forEach { item ->
             val status = if (QuantityRules.isLow(item.quantity, item.minimum)) " · LOW" else ""
@@ -605,8 +605,85 @@ class MainActivity : Activity() {
             controls.addView(action("+") { adjust(item.id, 1) })
             controls.addView(action("Edit") { promptItem(item) })
             card.addView(controls)
+            card.addView(action(if (QuantityRules.isLow(item.quantity, item.minimum)) "Replenish — add to shopping list" else "Add to shopping list") {
+                chooseReplenishmentList(item)
+            })
             page.addView(card)
         }
+    }
+
+    private fun chooseReplenishmentList(item: StockItem) {
+        val lists = store.shoppingLists()
+        AlertDialog.Builder(this).setTitle("Add ${item.name} to shopping list")
+            .setItems(lists.map { it.name }.toTypedArray()) { _, index ->
+                promptReplenishment(item, lists[index])
+            }.setPositiveButton("New list") { _, _ ->
+                promptReplenishment(item, null)
+            }.setNegativeButton("Cancel", null).show()
+    }
+
+    private fun promptReplenishment(item: StockItem, destination: ShoppingList?) {
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad(), 0, pad(), 0)
+        }
+        container.addView(label("${item.name} · ${item.quantity} on hand"))
+        container.addView(label("Linked to inventory. Stock changes only after explicit restock."))
+        val newName = if (destination == null) EditText(this).apply {
+            hint = "List name"
+            addField(container, "New shopping list", this)
+        } else null
+        val pending = destination?.let { list ->
+            store.shopping(list.id).filter { !it.checked && it.itemId == item.id }
+        }.orEmpty()
+        var replaceId: Long? = null
+        val suggested = (item.minimum.toLong() - item.quantity.toLong() + 1L)
+            .coerceIn(1L, Int.MAX_VALUE.toLong()).toInt()
+        val amount = EditText(this).apply {
+            inputType = 2
+            setText(suggested.toString())
+        }
+        if (pending.isNotEmpty()) {
+            container.addView(label("Already pending: ${pending.sumOf { it.amount.toLong() }}"))
+            val options = android.widget.Spinner(this)
+            val choices = listOf("Add separate entry") + pending.map {
+                "Replace quantity: ${it.name} × ${it.amount} (#${it.id})"
+            }
+            options.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, choices)
+            options.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+                override fun onNothingSelected(parent: android.widget.AdapterView<*>?) { replaceId = null }
+                override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
+                    replaceId = pending.getOrNull(position - 1)?.id
+                }
+            }
+            container.addView(options)
+        }
+        addField(container, "Quantity to buy (new total when replacing)", amount)
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(destination?.let { "Add to ${it.name}" } ?: "Create list and add item")
+            .setView(scrollFields(container)).setNegativeButton("Cancel", null)
+            .setPositiveButton("Confirm", null).create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val count = amount.text.toString().toIntOrNull()
+                val listName = newName?.text?.toString()?.trim()
+                if (count == null || count <= 0 || (newName != null && (listName.isNullOrEmpty() || listName.length > 100))) {
+                    Toast.makeText(this, "Enter a positive quantity and valid list name.", Toast.LENGTH_SHORT).show()
+                } else {
+                    try {
+                        store.transferStockToShopping(item.id, destination?.id ?: 0L, count, replaceId, listName)
+                    } catch (_: Exception) {
+                        Toast.makeText(this, "Could not add to shopping list.", Toast.LENGTH_SHORT).show()
+                        return@setOnClickListener
+                    }
+                    recordProductUseAfterSave(item.productId)
+                    dialog.dismiss()
+                    Toast.makeText(this, "Shopping list updated.", Toast.LENGTH_SHORT).show()
+                    draw()
+                }
+            }
+        }
+        dialog.show()
     }
 
     private fun inventoryOptions(current: Inventory) {
