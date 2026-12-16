@@ -1079,6 +1079,61 @@ class MainActivity : Activity() {
         builder.show()
     }
 
+    private fun showSearchableProductPicker(products: List<SavedProduct>, onSelect: (SavedProduct) -> Unit) {
+        val preferences = ProductPreferences(store.readableDatabase).all()
+        val suppliers = SavedSuppliers(store.readableDatabase).all().associate { it.id to it.reference.name }
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(pad(), 0, pad(), 0)
+        }
+        val search = EditText(this).apply {
+            hint = "Name, SKU or specifications"
+            isSingleLine = true
+        }
+        addField(container, "Search products", search)
+        val status = label("")
+        container.addView(status)
+        val list = android.widget.ListView(this)
+        container.addView(list, LinearLayout.LayoutParams(-1, dp(240)))
+        val adapter = ArrayAdapter<String>(this, android.R.layout.simple_list_item_1, mutableListOf<String>())
+        list.adapter = adapter
+        var matches = emptyList<SavedProduct>()
+        fun refresh() {
+            matches = LibraryRanking.products(products, preferences, search.text.toString())
+            adapter.setNotifyOnChange(false)
+            adapter.clear()
+            adapter.addAll(matches.map { product ->
+                val ref = product.reference
+                val pref = preferences[product.id]
+                val prefix = when {
+                    pref?.favorite == true -> "★ Favorite · "
+                    pref?.recentOrder != null -> "Recent · "
+                    else -> ""
+                }
+                prefix + listOfNotNull(ref.name, suppliers[ref.supplierId], ref.sku, ref.specifications,
+                    "#${product.id}").joinToString(" · ")
+            })
+            adapter.notifyDataSetChanged()
+            status.text = if (matches.isEmpty()) "No matching products."
+                else "${matches.size} of ${products.size} saved products"
+        }
+        val dialog = AlertDialog.Builder(this).setTitle("Choose saved product")
+            .setView(container).setNegativeButton("Cancel", null).create()
+        list.setOnItemClickListener { _, _, position, _ ->
+            val selected = matches.getOrNull(position) ?: return@setOnItemClickListener
+            dialog.dismiss()
+            onSelect(selected)
+        }
+        search.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { refresh() }
+            override fun afterTextChanged(s: android.text.Editable?) {}
+        })
+        refresh()
+        dialog.show()
+        dialog.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
+    }
+
     /** Shared form-local picker. Its result is read only on explicit record save. */
     private fun addProductPicker(container: LinearLayout, name: EditText, initialProductId: Long?): () -> Long? {
         var productId = initialProductId
@@ -1092,13 +1147,12 @@ class MainActivity : Activity() {
             val products = SavedProducts(store.readableDatabase).all()
             if (products.isEmpty()) {
                 Toast.makeText(this, "Save a product in Personal library first.", Toast.LENGTH_SHORT).show()
-            } else AlertDialog.Builder(this).setTitle("Choose saved product")
-                .setItems(products.map { productChoiceLabel(it) }.toTypedArray()) { _, index ->
-                    val selection = ProductSelection(name.text.toString(), productId).select(products[index])
-                    productId = selection.productId
-                    if (name.text.toString() != selection.name) name.setText(selection.name)
-                    refreshProduct()
-                }.setNegativeButton("Cancel", null).show()
+            } else showSearchableProductPicker(products) { product ->
+                val selection = ProductSelection(name.text.toString(), productId).select(product)
+                productId = selection.productId
+                if (name.text.toString() != selection.name) name.setText(selection.name)
+                refreshProduct()
+            }
         })
         container.addView(action("Unlink product") {
             productId = ProductSelection(name.text.toString(), productId).unlink().productId
